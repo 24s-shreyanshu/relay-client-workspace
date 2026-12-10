@@ -11,7 +11,32 @@ const files = new Map([
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/dm-sans.woff2', ['dm-sans.woff2', 'font/woff2']],
   ['/favicon.ico', ['favicon.ico', 'image/x-icon']],
+  ['/relay-intro.mp4', ['relay-intro.mp4', 'video/mp4']],
 ]);
+
+function serveVideo(request, response, content) {
+  const length = content.length;
+  const range = request.method === 'GET' && request.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+  response.setHeader('Content-Type', 'video/mp4');
+  response.setHeader('Accept-Ranges', 'bytes');
+  response.setHeader('Cache-Control', 'no-cache');
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, length - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), length - 1) : length - 1;
+    if (start > end) {
+      response.writeHead(416, { 'Content-Range': `bytes */${length}` });
+      return response.end();
+    }
+    response.writeHead(206, {
+      'Content-Length': end - start + 1,
+      'Content-Range': `bytes ${start}-${end}/${length}`,
+    });
+    return response.end(content.subarray(start, end + 1));
+  }
+  response.writeHead(200, { 'Content-Length': length });
+  return response.end(request.method === 'HEAD' ? undefined : content);
+}
+
 createServer((request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'same-origin');
@@ -23,6 +48,7 @@ createServer((request, response) => {
     return response.end('Page not found.');
   }
   const content = readFileSync(join(import.meta.dirname, 'public', file[0]));
+  if (file[1] === 'video/mp4') return serveVideo(request, response, content);
   response.writeHead(200, { 'Content-Type': file[1], 'Cache-Control': 'no-cache' });
   response.end(request.method === 'HEAD' ? undefined : content);
 }).listen(Number(process.env.PORT || 3000), '0.0.0.0', () => console.log('Relay is ready.'));

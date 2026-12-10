@@ -344,6 +344,39 @@ function renderLanding() {
   </main>`;
 }
 
+function playLogoIntro() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.HTMLDialogElement?.prototype.showModal) return;
+  try {
+    if (sessionStorage.getItem('relay-intro-seen')) return;
+    sessionStorage.setItem('relay-intro-seen', '1');
+  } catch {
+    // The introduction can still play if the browser disables session storage.
+  }
+
+  const intro = document.createElement('dialog');
+  intro.className = 'logo-intro';
+  intro.setAttribute('aria-label', 'Relay logo introduction');
+  intro.innerHTML = `
+    <video src="/relay-intro.mp4" muted playsinline aria-hidden="true"></video>
+    <button class="button intro-skip" type="button" autofocus>Skip intro ${icon('chevronRight', 15)}</button>
+  `;
+  const video = intro.querySelector('video');
+  video.muted = true;
+  const dismiss = () => { if (intro.open) intro.close(); };
+  const fallback = setTimeout(dismiss, 4600);
+  intro.addEventListener('close', () => {
+    clearTimeout(fallback);
+    video.pause();
+    intro.remove();
+  }, { once: true });
+  intro.querySelector('button').addEventListener('click', dismiss);
+  video.addEventListener('ended', dismiss, { once: true });
+  video.addEventListener('error', dismiss, { once: true });
+  document.body.append(intro);
+  intro.showModal();
+  video.play().catch(dismiss);
+}
+
 async function loadDeveloperWorkspace() {
   ({ projects } = await api('developer/workspace'));
   project = projects.find(item => item.id === localStorage.getItem('relay-project')) || projects[0] || null;
@@ -715,7 +748,11 @@ document.addEventListener('keydown', event => {
 });
 
 async function boot() {
-  if (!isMediator && !isDeveloper) return renderLanding();
+  if (!isMediator && !isDeveloper) {
+    renderLanding();
+    if (location.pathname === '/') playLogoIntro();
+    return;
+  }
   try {
     if (isMediator) {
       try {
