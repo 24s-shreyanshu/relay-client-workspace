@@ -2,6 +2,7 @@ const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 const isMediator = location.pathname === '/mediator';
+const isDeveloper = location.pathname === '/developer';
 const statuses = ['New', 'In progress', 'Awaiting review', 'Completed'];
 const types = { text: 'Text', email: 'Email', phone: 'Phone', date: 'Date', status: 'Status' };
 const perPage = 5;
@@ -111,13 +112,13 @@ function sidebar() {
   return `<aside class="sidebar" id="sidebar">
     <div class="sidebar-top">${brand()}<button class="mobile-close icon-button" aria-label="Close navigation" data-action="close-nav">${icon('x')}</button></div>
     ${isMediator ? '' : `<button class="button sidebar-create" data-action="create">${icon('plus', 18)} New project</button>`}
-    <nav aria-label="Workspace">
+    ${project ? `<nav aria-label="Workspace">
       <p class="nav-label">WORKSPACE</p>
       ${links.map(([key, symbol, label]) => `<button class="nav-link ${section === key ? 'active' : ''}" data-section="${key}" ${section === key ? 'aria-current="page"' : ''}>${icon(symbol)} <span>${label}</span></button>`).join('')}
-    </nav>
+    </nav>` : ''}
     <nav class="project-nav" aria-label="Projects">
       <p class="nav-label">PROJECTS</p>
-      ${projectsForSidebar().map(item => `<button class="project-link ${project.id === item.id ? 'active' : ''}" data-project="${item.id}" title="${escape(item.name)}">${icon('folder', 16)} <span>${escape(item.name)}</span>${project.id === item.id ? '<i></i>' : ''}</button>`).join('')}
+      ${projectsForSidebar().map(item => `<button class="project-link ${project?.id === item.id ? 'active' : ''}" data-project="${item.id}" title="${escape(item.name)}">${icon('folder', 16)} <span>${escape(item.name)}</span>${project?.id === item.id ? '<i></i>' : ''}</button>`).join('')}
     </nav>
     <div class="sidebar-bottom">
       <span class="profile-icon">${icon(isMediator ? 'user' : 'shield', 18)}</span>
@@ -138,9 +139,7 @@ function topbar() {
       <span class="breadcrumb-chevron">${icon('chevronRight', 14)}</span>
       <strong>${navigation.find(([key]) => key === section)[2]}</strong>
     </div>
-    ${isMediator
-      ? `<button class="button secondary top-action" data-action="sign-out">${icon('logout', 16)} Sign out</button>`
-      : `<a class="button secondary top-action" href="/mediator">${icon('user', 16)} Mediator sign-in ${icon('external', 15)}</a>`}
+    <button class="button secondary top-action" data-action="sign-out">${icon('logout', 16)} Sign out</button>
   </header>`;
 }
 
@@ -308,8 +307,14 @@ function accessPage() {
 }
 
 function renderWorkspace() {
-  if (!project) return;
-  const content = section === 'access' ? accessPage()
+  const content = !project ? `<div class="page-heading"><h1>Projects</h1></div>
+    <section class="access-card empty-workspace">
+      <span class="stat-icon aqua">${icon('folder', 22)}</span>
+      <h2>Create your first project</h2>
+      <p>Set up a private client table and choose who can access it.</p>
+      <button class="button primary" data-action="create">${icon('plus', 18)} New project</button>
+    </section>`
+    : section === 'access' ? accessPage()
     : section === 'overview' ? hero() + stats() + table()
       : `<div class="page-heading"><h1>${escape(project.name)}</h1><p>Project ${escape(project.code)}${isMediator ? ' · Mediator workspace' : ''}</p></div>${table()}`;
   app.innerHTML = `<div class="shell">${sidebar()}<button class="nav-scrim" data-action="close-nav" aria-label="Close navigation" hidden></button>
@@ -318,16 +323,67 @@ function renderWorkspace() {
   renderRows();
 }
 
-function inputPassword(label, autocomplete, required = true) {
+function inputPassword(label, autocomplete, minimum = 8) {
   return `<label class="field" for="password-field">${label}</label>
-    <div class="password-wrap"><input class="input" id="password-field" name="password" type="password" autocomplete="${autocomplete}" ${required ? 'required' : ''} maxlength="128" ${autocomplete === 'new-password' ? 'minlength="8"' : ''}>
+    <div class="password-wrap"><input class="input" id="password-field" name="password" type="password" autocomplete="${autocomplete}" required maxlength="128" ${autocomplete === 'new-password' ? `minlength="${minimum}"` : ''}>
     <button class="icon-button toggle-password" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${icon('eye', 19)}</button></div>`;
+}
+
+function renderLanding() {
+  app.innerHTML = `<main class="signin">
+    <div class="signin-header">${brand()}</div>
+    <section class="signin-card role-card" aria-labelledby="entry-title">
+      <span class="stat-icon aqua">${icon('lock', 23)}</span>
+      <h1 id="entry-title">Welcome to Relay</h1>
+      <p>Sign in to open your client workspace.</p>
+      <div class="role-links">
+        <a href="/developer" class="role-link">${icon('shield', 21)}<span><strong>Developer</strong><small>Manage projects and client records</small></span>${icon('chevronRight', 17)}</a>
+        <a href="/mediator" class="role-link">${icon('user', 21)}<span><strong>Mediator</strong><small>Open a project with your invitation</small></span>${icon('chevronRight', 17)}</a>
+      </div>
+    </section>
+  </main>`;
+}
+
+async function loadDeveloperWorkspace() {
+  ({ projects } = await api('developer/workspace'));
+  project = projects.find(item => item.id === localStorage.getItem('relay-project')) || projects[0] || null;
+}
+
+function renderDeveloperSignIn(register = false) {
+  app.innerHTML = `<main class="signin">
+    <div class="signin-header">${brand()}<a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
+    <div class="signin-card">
+      <span class="stat-icon aqua">${icon('shield', 23)}</span>
+      <h1>${register ? 'Create a developer account' : 'Developer sign-in'}</h1>
+      <p>${register ? 'Already have projects? Create your account in the browser you used to set them up.' : 'Sign in to manage your projects and client records.'}</p>
+      <form id="signin-form">
+        <label class="field" for="developer-username">Username</label>
+        <input class="input" id="developer-username" name="username" required minlength="3" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false">
+        ${inputPassword('Password', register ? 'new-password' : 'current-password', 12)}
+        ${register ? '<p class="field-hint">Use at least 12 characters.</p>' : ''}
+        <p class="form-error" role="alert" hidden></p>
+        <button class="button primary signin-submit" type="submit">${register ? 'Create account' : 'Sign in'} ${icon('chevronRight', 17)}</button>
+      </form>
+      <button class="button secondary signin-submit" type="button" data-action="${register ? 'developer-login' : 'developer-register'}">${register ? 'Back to sign-in' : 'Create a developer account'}</button>
+    </div>
+  </main>`;
+  const form = document.querySelector('#signin-form');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    await submit(form, async () => {
+      await api(register ? 'developer/register' : 'developer/session', 'POST', Object.fromEntries(new FormData(form)));
+      await loadDeveloperWorkspace();
+      section = 'overview';
+      resetTable();
+      renderWorkspace();
+    });
+  });
 }
 
 function renderSignIn() {
   const prefill = new URLSearchParams(location.search).get('project') || '';
   app.innerHTML = `<main class="signin">
-    <div class="signin-header">${brand()}<a class="button secondary" href="/">${icon('arrowLeft', 16)} Developer workspace</a></div>
+    <div class="signin-header">${brand()}<a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
     <div class="signin-card">
       <span class="stat-icon aqua">${icon('lock', 23)}</span>
       <h1>Mediator sign-in</h1>
@@ -566,6 +622,8 @@ function setNavigation(open) {
 }
 
 const actions = {
+  'developer-login': () => renderDeveloperSignIn(),
+  'developer-register': () => renderDeveloperSignIn(true),
   create: createDialog,
   share: shareDialog,
   password: () => passwordDialog(),
@@ -591,9 +649,12 @@ const actions = {
   'sign-out': async button => {
     button.disabled = true;
     try {
-      await api('mediator/sign-out', 'POST', {});
+      await api(isMediator ? 'mediator/sign-out' : 'developer/sign-out', 'POST', {});
       project = null;
-      renderSignIn();
+      projects = [];
+      sharePasswords.clear();
+      if (isMediator) renderSignIn();
+      else location.replace('/');
     } catch (error) {
       notify(error.message);
       button.disabled = false;
@@ -610,7 +671,7 @@ document.addEventListener('click', event => {
     if (section === 'clients' && project.rows.length === 0) resetTable();
     renderWorkspace();
   }
-  if (button.dataset.project && button.dataset.project !== project.id) {
+  if (button.dataset.project && button.dataset.project !== project?.id) {
     project = projects.find(item => item.id === button.dataset.project);
     localStorage.setItem('relay-project', project.id);
     resetTable();
@@ -654,6 +715,7 @@ document.addEventListener('keydown', event => {
 });
 
 async function boot() {
+  if (!isMediator && !isDeveloper) return renderLanding();
   try {
     if (isMediator) {
       try {
@@ -665,13 +727,32 @@ async function boot() {
         throw error;
       }
     } else {
-      ({ projects } = await api('developer/workspace'));
-      project = projects.find(item => item.id === localStorage.getItem('relay-project')) || projects[0];
+      try {
+        await loadDeveloperWorkspace();
+      } catch (error) {
+        if (error.status === 401) return renderDeveloperSignIn();
+        throw error;
+      }
     }
     renderWorkspace();
   } catch (error) {
     app.innerHTML = `<main class="error-page">${brand()}<h1>Couldn’t load your workspace</h1><p>${escape(error.message)}</p><a class="button primary" href="">Try again</a></main>`;
   }
+}
+
+if (isDeveloper || isMediator) {
+  window.addEventListener('pagehide', () => {
+    if (dialog.open) dialog.close();
+    dialog.replaceChildren();
+    app.replaceChildren();
+    toast.hidden = true;
+    project = null;
+    projects = [];
+    sharePasswords.clear();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) boot();
+  });
 }
 
 boot();

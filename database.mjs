@@ -7,6 +7,12 @@ import pg from 'pg';
 
 const schema = `
   CREATE TABLE IF NOT EXISTS developers (token TEXT PRIMARY KEY);
+  CREATE TABLE IF NOT EXISTS developer_accounts (
+    username TEXT PRIMARY KEY, owner TEXT UNIQUE NOT NULL REFERENCES developers(token), secret TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS developer_sessions (
+    token TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES developer_accounts(owner), expires BIGINT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS projects (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES developers(token),
     code TEXT UNIQUE NOT NULL, secret TEXT, data TEXT NOT NULL,
@@ -19,6 +25,7 @@ const schema = `
     address TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires BIGINT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS projects_owner ON projects (owner);
+  CREATE INDEX IF NOT EXISTS developer_sessions_expires ON developer_sessions (expires);
   CREATE INDEX IF NOT EXISTS mediator_sessions_project ON mediator_sessions (project_id);
   CREATE INDEX IF NOT EXISTS mediator_sessions_expires ON mediator_sessions (expires);
   CREATE INDEX IF NOT EXISTS login_limits_expires ON login_limits (expires);

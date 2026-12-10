@@ -5,6 +5,7 @@ import handleApi from './workspace-api.mjs';
 
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/developer', ['index.html', 'text/html; charset=utf-8']],
   ['/mediator', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],

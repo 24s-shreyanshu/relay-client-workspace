@@ -7,16 +7,7 @@ const defaultColumns = [
   ['client', 'Client name', 'text'], ['company', 'Company', 'text'], ['email', 'Email address', 'email'],
   ['status', 'Status', 'status'], ['date', 'Last updated', 'date'],
 ].map(([id, name, type]) => ({ id, name, type }));
-const sampleClients = [
-  ['Olivia Bennett', 'Studio North', 'olivia@studionorth.example', 'In progress', '2026-06-12'],
-  ['Marcus Reed', 'Fieldwork Co.', 'marcus@fieldwork.example', 'Awaiting review', '2026-06-11'],
-  ['Aisha Patel', 'Brightline Labs', 'aisha@brightline.example', 'Completed', '2026-06-10'],
-  ['Noah Williams', 'Evergreen Group', 'noah@evergreen.example', 'New', '2026-06-09'],
-  ['Sofia Chen', 'Tandem Creative', 'sofia@tandemcreative.example', 'In progress', '2026-06-08'],
-  ['Amara Okafor', 'Common Ground', 'amara@commonground.example', 'Completed', '2026-06-07'],
-  ['Leo Rivera', 'Westward Studio', 'leo@westward.example', 'Awaiting review', '2026-06-06'],
-  ['Ella Brooks', 'Juniper Works', 'ella@juniper.example', 'In progress', '2026-06-05'],
-];
+const developerCookie = 'relay_developer_session';
 
 function fail(status, message) {
   throw Object.assign(new Error(message), { status });
@@ -39,7 +30,7 @@ function readCookie(request, name) {
 
 function setCookie(request, response, name, value, maxAge) {
   const secure = process.env.VERCEL || request.socket.encrypted || request.headers['x-forwarded-proto'] === 'https';
-  response.setHeader('Set-Cookie', `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`);
+  response.appendHeader('Set-Cookie', `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`);
 }
 
 function issueCookie(request, response, name, maxAge) {
@@ -78,9 +69,9 @@ async function readBody(request) {
   }
 }
 
-function validPassword(password) {
-  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
-    fail(400, 'Use a password between 8 and 128 characters.');
+function validPassword(password, minimum = 8) {
+  if (typeof password !== 'string' || password.length < minimum || password.length > 128) {
+    fail(400, `Use a password between ${minimum} and 128 characters.`);
   }
   return password;
 }
@@ -97,25 +88,79 @@ function publicProject(row) {
   return { ...JSON.parse(row.data), id: row.id, code: row.code, hasPassword: Boolean(row.secret) };
 }
 
-async function createSample(db, owner) {
-  const code = await db.get('SELECT id FROM projects WHERE code = ?', 'NS-1042')
-    ? 'NS-' + randomBytes(4).toString('hex').toUpperCase() : 'NS-1042';
-  const rows = sampleClients.map(values => ({
-    id: randomUUID(),
-    values: Object.fromEntries(defaultColumns.map((column, index) => [column.id, values[index]])),
-  }));
-  const data = { name: 'Northstar Onboarding', columns: defaultColumns, rows, schemaVersion: 1 };
-  await db.run('INSERT INTO projects (id, owner, code, data, created_at) VALUES (?, ?, ?, ?, ?)', randomUUID(), owner, code, JSON.stringify(data), Date.now());
+async function developer(db, request) {
+  const token = readCookie(request, developerCookie);
+  const session = token && await db.get('SELECT owner FROM developer_sessions WHERE token = ? AND expires > ?', token, Date.now());
+  if (!session) fail(401, 'Sign in to your developer account.');
+  return session.owner;
 }
 
-async function developer(db, request, response, bootstrap = false) {
-  const token = readCookie(request, 'relay_developer');
-  if (token && await db.get('SELECT token FROM developers WHERE token = ?', token)) return token;
-  if (!bootstrap) fail(401, 'Reopen the developer workspace and try again.');
-  const owner = issueCookie(request, response, 'relay_developer', 60 * 60 * 24 * 365);
-  await db.run('INSERT INTO developers (token) VALUES (?)', owner);
-  await createSample(db, owner);
-  return owner;
+function usernameFrom(body) {
+  return typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+}
+
+async function startDeveloperSession(db, request, response, owner) {
+  const now = Date.now();
+  const duration = 60 * 60 * 12;
+  const existing = readCookie(request, developerCookie);
+  if (existing) await db.run('DELETE FROM developer_sessions WHERE token = ?', existing);
+  await db.run('DELETE FROM developer_sessions WHERE expires <= ?', now);
+  const token = issueCookie(request, response, developerCookie, duration);
+  await db.run('INSERT INTO developer_sessions (token, owner, expires) VALUES (?, ?, ?)', token, owner, now + duration * 1000);
+}
+
+async function loginLimit(db, request, scope) {
+  const forwarded = process.env.VERCEL && request.headers['x-vercel-forwarded-for'];
+  const ip = typeof forwarded === 'string' ? forwarded : request.socket.remoteAddress || 'unknown';
+  const address = hashToken(scope + ':' + ip);
+  const now = Date.now();
+  await db.run('DELETE FROM login_limits WHERE expires <= ?', now);
+  const entry = await db.get('SELECT attempts FROM login_limits WHERE address = ?', address);
+  return { address, now, attempts: entry?.attempts || 0 };
+}
+
+function recordAttempt(db, address, expires) {
+  return db.run(`INSERT INTO login_limits (address, attempts, expires) VALUES (?, 1, ?)
+    ON CONFLICT (address) DO UPDATE SET attempts = login_limits.attempts + 1`, address, expires);
+}
+
+async function registerDeveloper(db, request, response, body) {
+  const username = usernameFrom(body);
+  if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) {
+    fail(400, 'Use 3–32 letters, numbers, dots, underscores, or hyphens, starting with a letter or number.');
+  }
+  const password = validPassword(body.password, 12);
+  const { address, now, attempts } = await loginLimit(db, request, 'register');
+  if (attempts >= 5) return result({ error: 'Too many attempts. Try again in 10 minutes.' }, 429);
+  await recordAttempt(db, address, now + 600_000);
+  if (await db.get('SELECT owner FROM developer_accounts WHERE username = ?', username)) {
+    return result({ error: 'That username is already in use.' }, 409);
+  }
+
+  // A legacy cookie can claim its existing workspace once. It can never open the developer API.
+  const legacy = readCookie(request, 'relay_developer');
+  const claimed = legacy && await db.get(`SELECT token FROM developers WHERE token = ?
+    AND NOT EXISTS (SELECT 1 FROM developer_accounts WHERE owner = developers.token)`, legacy);
+  const owner = claimed?.token || randomUUID();
+  if (claimed) setCookie(request, response, 'relay_developer', '', 0);
+  else await db.run('INSERT INTO developers (token) VALUES (?)', owner);
+  await db.run('INSERT INTO developer_accounts (username, owner, secret) VALUES (?, ?, ?)', username, owner, passwordHash(password));
+  await startDeveloperSession(db, request, response, owner);
+  return result({}, 201);
+}
+
+async function signInDeveloper(db, request, response, body) {
+  const { address, now, attempts } = await loginLimit(db, request, 'developer');
+  if (attempts >= 20) return result({ error: 'Too many attempts. Try again in a minute.' }, 429);
+  const username = usernameFrom(body).slice(0, 32);
+  const password = typeof body.password === 'string' && body.password.length <= 128 ? body.password : '';
+  const account = await db.get('SELECT owner, secret FROM developer_accounts WHERE username = ?', username);
+  if (!verifyPassword(password, account?.secret)) {
+    await recordAttempt(db, address, now + 60_000);
+    return result({ error: 'That username or password is incorrect.' }, 401);
+  }
+  await startDeveloperSession(db, request, response, account.owner);
+  return result({});
 }
 
 async function mediatorProject(db, request) {
@@ -166,14 +211,23 @@ function changeTable(db, project, body) {
 async function api(db, request, response, path, body) {
   const method = request.method;
 
+  if (path === '/api/developer/register' && method === 'POST') return registerDeveloper(db, request, response, body);
+  if (path === '/api/developer/session' && method === 'POST') return signInDeveloper(db, request, response, body);
+  if (path === '/api/developer/sign-out' && method === 'POST') {
+    const token = readCookie(request, developerCookie);
+    if (token) await db.run('DELETE FROM developer_sessions WHERE token = ?', token);
+    setCookie(request, response, developerCookie, '', 0);
+    return result({});
+  }
+
   if (path === '/api/developer/workspace' && method === 'GET') {
-    const owner = await developer(db, request, response, true);
+    const owner = await developer(db, request);
     const rows = await db.all('SELECT * FROM projects WHERE owner = ? ORDER BY ' + db.projectOrder, owner);
     return result({ projects: rows.map(publicProject) });
   }
 
   if (path === '/api/developer/projects' && method === 'POST') {
-    const owner = await developer(db, request, response);
+    const owner = await developer(db, request);
     const code = projectCode(body.code);
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > 80) fail(400, 'Enter a project name up to 80 characters.');
@@ -189,18 +243,13 @@ async function api(db, request, response, path, body) {
   if (path === '/api/mediator/session') {
     if (method === 'GET') return result(publicProject(await mediatorProject(db, request)));
     if (method === 'POST') {
-      const forwarded = process.env.VERCEL && request.headers['x-vercel-forwarded-for'];
-      const address = hashToken(typeof forwarded === 'string' ? forwarded : request.socket.remoteAddress || 'unknown');
-      const now = Date.now();
-      await db.run('DELETE FROM login_limits WHERE expires <= ?', now);
-      const failure = await db.get('SELECT attempts FROM login_limits WHERE address = ?', address);
-      if (failure?.attempts >= 20) return result({ error: 'Too many attempts. Try again in a minute.' }, 429);
+      const { address, now, attempts } = await loginLimit(db, request, 'mediator');
+      if (attempts >= 20) return result({ error: 'Too many attempts. Try again in a minute.' }, 429);
       const code = projectCode(body.code).slice(0, 32);
       const password = typeof body.password === 'string' ? body.password.slice(0, 128) : '';
       const project = await db.get('SELECT * FROM projects WHERE code = ?', code);
       if (!verifyPassword(password, project?.secret)) {
-        await db.run(`INSERT INTO login_limits (address, attempts, expires) VALUES (?, 1, ?)
-          ON CONFLICT (address) DO UPDATE SET attempts = login_limits.attempts + 1`, address, now + 60_000);
+        await recordAttempt(db, address, now + 60_000);
         return result({ error: 'That project ID or password is incorrect.' }, 401);
       }
       const duration = 60 * 60 * 12;
@@ -222,8 +271,9 @@ async function api(db, request, response, path, body) {
   const route = path.match(/^\/api\/(developer|mediator)\/projects\/([a-f0-9-]+)\/(layout|password|rows)(?:\/([a-f0-9-]+))?$/);
   if (!route) fail(404, 'This action is unavailable.');
   const [, role, projectId, action, rowId] = route;
+  const owner = role === 'developer' ? await developer(db, request) : null;
   const project = role === 'developer' ? await getProject(db, projectId) : await mediatorProject(db, request);
-  if (!project || project.id !== projectId || (role === 'developer' && project.owner !== await developer(db, request, response))) {
+  if (!project || project.id !== projectId || (owner && project.owner !== owner)) {
     fail(404, 'Project not found.');
   }
 
@@ -262,7 +312,7 @@ async function api(db, request, response, path, body) {
 
 export default async function handleApi(request, response) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
-  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('Cache-Control', 'private, no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   try {
     const url = new URL(request.url, 'http://localhost');
@@ -271,8 +321,11 @@ export default async function handleApi(request, response) {
     const { method } = request;
     if (!['GET', 'POST', 'PATCH', 'PUT'].includes(method)) fail(405, 'This action is unavailable.');
     if (method !== 'GET' && request.headers['sec-fetch-site'] === 'cross-site') fail(403, 'Open Relay to make this change.');
+    if (method === 'GET' && path === '/api/developer/workspace' && !readCookie(request, developerCookie)) {
+      fail(401, 'Sign in to your developer account.');
+    }
     const body = method === 'GET' ? null : await readBody(request);
-    const write = method !== 'GET' || path === '/api/developer/workspace';
+    const write = method !== 'GET';
     const { status, data } = await withDatabase(db => {
       response.removeHeader('Set-Cookie');
       return api(db, request, response, path, body);
