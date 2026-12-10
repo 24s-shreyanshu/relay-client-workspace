@@ -1,0 +1,677 @@
+const app = document.querySelector('#app');
+const dialog = document.querySelector('#dialog');
+const toast = document.querySelector('#toast');
+const isMediator = location.pathname === '/mediator';
+const statuses = ['New', 'In progress', 'Awaiting review', 'Completed'];
+const types = { text: 'Text', email: 'Email', phone: 'Phone', date: 'Date', status: 'Status' };
+const perPage = 5;
+const iconPaths = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  grid: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.2"/>',
+  table: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5v10"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
+  chevronRight: '<path d="m9 6 6 6-6 6"/>',
+  chevronLeft: '<path d="m15 6-6 6 6 6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  external: '<path d="M7 17 17 7M7 7h10v10"/>',
+  folder: '<path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  shield: '<path d="m12 22 2-1c3.5-1.8 6-5.2 6-9V5l-8-3-8 3v7c0 3.8 2.5 7.2 6 9l2 1Z"/><path d="m9 12 2 2 4-4"/>',
+  user: '<circle cx="12" cy="8" r="3.4"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/>',
+  users: '<path d="M3 20v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2m5 0v-2a4 4 0 0 0-3-3.9M15 4.3a3.5 3.5 0 0 1 0 6.5"/><circle cx="9.5" cy="7.5" r="3.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.7"/><path d="M12 7.2v5l3.3 1.8"/>',
+  review: '<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><rect x="8.5" y="2.5" width="7" height="4.5" rx="1"/><path d="M9 11h6m-6 4h6"/>',
+  circleCheck: '<circle cx="12" cy="12" r="8.7"/><path d="m8.5 12 2.3 2.3 4.7-4.6"/>',
+  link: '<path d="m10 13.7 4-4m-6.2 6.1-1.2 1.1a3.4 3.4 0 1 1-4.8-4.8l4.3-4.3a3.4 3.4 0 0 1 4.8 0m2.3.4 1.2-1.1a3.4 3.4 0 1 1 4.8 4.8l-4.3 4.3a3.4 3.4 0 0 1-4.8 0" transform="translate(1 0)"/>',
+  search: '<circle cx="10.7" cy="10.7" r="5.7"/><path d="m15 15 4 4"/>',
+  sliders: '<path d="M4 7h16M7.5 4.5v5M4 17h16m-3.5-2.5v5"/>',
+  filter: '<path d="M4 6h16M7 12h10m-7 6h4"/>',
+  pencil: '<path d="m13.5 6 4.5 4.5M4 20l4.8-1 10.3-10.3a1.8 1.8 0 0 0 0-2.5l-1.3-1.3a1.8 1.8 0 0 0-2.5 0L5 15.2 4 20Z"/>',
+  x: '<path d="m6 6 12 12M6 18 18 6"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  logout: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m4-4 4-4-4-4m4 4H8"/>',
+  eye: '<path d="M2.2 12c2.6-4 5.9-6 9.8-6s7.2 2 9.8 6c-2.6 4-5.9 6-9.8 6s-7.2-2-9.8-6Z"/><circle cx="12" cy="12" r="2.4"/>',
+  eyeOff: '<path d="M3 3l18 18M9 6.4a10 10 0 0 1 3-.4c3.9 0 7.2 2 9.8 6-.8 1.3-1.8 2.4-2.8 3.3M6 7.8A17 17 0 0 0 2.2 12c2.6 4 5.9 6 9.8 6 1.6 0 3-.3 4.3-.9"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  trash: '<path d="M4 6h16M9 6V4h6v2m3 0-1 14H7L6 6m4 4v6m4-6v6"/>',
+  arrowLeft: '<path d="M19 12H5m6-6-6 6 6 6"/>',
+};
+
+let projects = [];
+let project = null;
+let section = isMediator ? 'clients' : 'overview';
+let query = '';
+let statusFilter = '';
+let page = 1;
+let selected = new Set();
+let toastTimer;
+const sharePasswords = new Map();
+
+function icon(name, size = 18) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`;
+}
+
+function escape(value = '') {
+  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
+function brand() {
+  return '<span class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span>Relay<span class="brand-period">.</span></span></span>';
+}
+
+function notify(message) {
+  const dialogStatus = dialog.open && dialog.querySelector('.dialog-status');
+  if (dialogStatus) {
+    dialogStatus.hidden = false;
+    dialogStatus.textContent = message;
+    return;
+  }
+  clearTimeout(toastTimer);
+  toast.innerHTML = icon('circleCheck') + '<span></span>';
+  toast.querySelector('span').textContent = message;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
+}
+
+async function api(path, method = 'GET', body) {
+  const response = await fetch('/api/' + path, {
+    method,
+    ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
+  return data;
+}
+
+function updateProject(next) {
+  project = next;
+  if (!isMediator) {
+    projects = projects.map(item => item.id === next.id ? next : item);
+  }
+}
+
+function resetTable() {
+  query = '';
+  statusFilter = '';
+  page = 1;
+  selected.clear();
+}
+
+function routeKey() {
+  return (isMediator ? 'mediator' : 'developer') + '/projects/' + project.id;
+}
+
+const navigation = [
+  ['overview', 'grid', 'Overview'],
+  ['clients', 'table', 'Client table'],
+  ['access', 'lock', 'Project access'],
+];
+
+function sidebar() {
+  const links = isMediator ? navigation.slice(1, 2) : navigation;
+  return `<aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">${brand()}<button class="mobile-close icon-button" aria-label="Close navigation" data-action="close-nav">${icon('x')}</button></div>
+    ${isMediator ? '' : `<button class="button sidebar-create" data-action="create">${icon('plus', 18)} New project</button>`}
+    <nav aria-label="Workspace">
+      <p class="nav-label">WORKSPACE</p>
+      ${links.map(([key, symbol, label]) => `<button class="nav-link ${section === key ? 'active' : ''}" data-section="${key}" ${section === key ? 'aria-current="page"' : ''}>${icon(symbol)} <span>${label}</span></button>`).join('')}
+    </nav>
+    <nav class="project-nav" aria-label="Projects">
+      <p class="nav-label">PROJECTS</p>
+      ${projectsForSidebar().map(item => `<button class="project-link ${project.id === item.id ? 'active' : ''}" data-project="${item.id}" title="${escape(item.name)}">${icon('folder', 16)} <span>${escape(item.name)}</span>${project.id === item.id ? '<i></i>' : ''}</button>`).join('')}
+    </nav>
+    <div class="sidebar-bottom">
+      <span class="profile-icon">${icon(isMediator ? 'user' : 'shield', 18)}</span>
+      <div><strong>${isMediator ? 'Mediator' : 'Developer'}</strong><small>${isMediator ? 'Project collaborator' : 'Workspace admin'}</small></div>
+    </div>
+  </aside>`;
+}
+
+function projectsForSidebar() {
+  return isMediator ? [project] : projects;
+}
+
+function topbar() {
+  return `<header class="topbar">
+    <div class="breadcrumbs">
+      <button class="nav-toggle icon-button" data-action="open-nav" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button>
+      <span class="breadcrumb-root">Workspace</span>
+      <span class="breadcrumb-chevron">${icon('chevronRight', 14)}</span>
+      <strong>${navigation.find(([key]) => key === section)[2]}</strong>
+    </div>
+    ${isMediator
+      ? `<button class="button secondary top-action" data-action="sign-out">${icon('logout', 16)} Sign out</button>`
+      : `<a class="button secondary top-action" href="/mediator">${icon('user', 16)} Mediator sign-in ${icon('external', 15)}</a>`}
+  </header>`;
+}
+
+function art() {
+  return `<div class="hero-art" aria-hidden="true">
+    <div class="art-glow"></div>
+    <div class="art-orbit orbit-a"></div><div class="art-orbit orbit-b"></div><div class="art-orbit orbit-c"></div>
+    <div class="art-tile tile-back"></div><div class="art-tile tile-middle"></div>
+    <div class="art-tile tile-front">
+      <div class="art-tile-head"><i></i><i></i><i></i></div>
+      <div class="art-tile-body"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+    <span class="art-spark spark-a"></span><span class="art-spark spark-b"></span><span class="art-spark spark-c"></span>
+  </div>`;
+}
+
+function hero() {
+  return `<section class="hero">
+    ${art()}
+    <div class="hero-content">
+      <p class="hero-id"><i></i> PROJECT ${escape(project.code)}</p>
+      <h1>${escape(project.name)}</h1>
+      <p class="hero-description">Manage client details and track progress with your mediator.</p>
+      <button class="button hero-action" data-action="share">${icon('link', 17)} Share project</button>
+    </div>
+  </section>`;
+}
+
+function firstStatusColumn() {
+  return project.columns.find(column => column.type === 'status');
+}
+
+function countRecords() {
+  return project.rows.filter(row => Object.values(row.values).some(Boolean)).length;
+}
+
+function stats() {
+  const statusColumn = firstStatusColumn();
+  const cards = [
+    ['Total clients', countRecords(), 'users', 'blue'],
+    ...statusColumn ? [
+      ['In progress', countWithStatus(statusColumn, 'In progress'), 'clock', 'aqua'],
+      ['Awaiting review', countWithStatus(statusColumn, 'Awaiting review'), 'review', 'amber'],
+      ['Completed', countWithStatus(statusColumn, 'Completed'), 'circleCheck', 'green'],
+    ] : [],
+  ];
+  return `<section class="stats" aria-label="Client summary">${cards.map(([label, count, symbol, color]) => `<div class="stat-card">
+    <span class="stat-icon ${color}">${icon(symbol, 21)}</span>
+    <div><p>${label}</p><strong>${count}</strong></div>
+  </div>`).join('')}</section>`;
+}
+
+function countWithStatus(column, status) {
+  return project.rows.filter(row => row.values[column.id] === status).length;
+}
+
+function table() {
+  const count = project.rows.length;
+  return `<section class="table-card" aria-labelledby="records-title">
+    <div class="table-heading">
+      <div><h2 id="records-title">Client records</h2><p>${count} ${count === 1 ? 'row' : 'rows'} <span>·</span> ${project.columns.length} ${project.columns.length === 1 ? 'column' : 'columns'}</p></div>
+      ${isMediator ? '' : `<div class="table-actions">
+        <button class="button secondary" data-action="layout">${icon('sliders', 17)} Edit table</button>
+        <button class="button primary" data-action="add">${icon('plus', 18)} Add client</button>
+      </div>`}
+    </div>
+    <div class="table-toolbar">
+      <label class="search">${icon('search', 18)}<input id="search" type="search" placeholder="Search clients…" aria-label="Search clients" value="${escape(query)}"></label>
+      ${firstStatusColumn() ? `<label class="status-filter">${icon('filter', 16)}<select id="status-filter" aria-label="Filter by status"><option value="">All statuses</option>${statuses.map(status => `<option ${statusFilter === status ? 'selected' : ''}>${status}</option>`).join('')}</select>${icon('chevronDown', 13)}</label>` : ''}
+      <button id="bulk-delete" class="button danger-text" data-action="bulk-delete" hidden>${icon('trash', 16)} <span></span></button>
+    </div>
+    <div id="table-body"></div>
+  </section>`;
+}
+
+function matchedRows() {
+  const normalizedQuery = query.trim().toLowerCase();
+  const statusColumn = firstStatusColumn();
+  return project.rows.filter(row => (
+    (!statusFilter || !statusColumn || row.values[statusColumn.id] === statusFilter)
+    && (!normalizedQuery || Object.values(row.values).some(value => value.toLowerCase().includes(normalizedQuery)))
+  ));
+}
+
+function renderRows() {
+  const target = document.querySelector('#table-body');
+  if (!target) return;
+  const matches = matchedRows();
+  const totalPages = Math.max(1, Math.ceil(matches.length / perPage));
+  page = Math.min(page, totalPages);
+  const start = (page - 1) * perPage;
+  const visible = matches.slice(start, start + perPage);
+  const checked = visible.length && visible.every(row => selected.has(row.id));
+  const columnCount = project.columns.length + (isMediator ? 1 : 2);
+  const template = visible.map(row => `<tr>
+    ${isMediator ? '' : `<td class="selection"><input type="checkbox" aria-label="Select ${escape(row.values[project.columns[0].id] || 'record')}" data-row-check="${row.id}" ${selected.has(row.id) ? 'checked' : ''}></td>`}
+    ${project.columns.map((column, index) => rowCell(row, column, index)).join('')}
+    <td class="row-actions"><button class="icon-button row-edit" data-row-edit="${row.id}" aria-label="Edit ${escape(row.values[project.columns[0].id] || 'record')}" title="Edit record">${icon('pencil', 16)}</button></td>
+  </tr>`).join('');
+  const empty = project.rows.length
+    ? '<strong>No matching records</strong><p>Try a different search or status.</p>'
+    : `<strong>No client records yet</strong>${isMediator ? '' : '<p>Add a client or set up your table to get started.</p>'}`;
+  target.innerHTML = `<div class="table-scroll"><table>
+    <thead><tr>
+      ${isMediator ? '' : `<th class="selection" scope="col"><input type="checkbox" id="select-all" aria-label="Select all records on this page" ${checked ? 'checked' : ''} ${visible.length ? '' : 'disabled'}></th>`}
+      ${project.columns.map(column => `<th scope="col">${escape(column.name)}</th>`).join('')}
+      <th scope="col" class="row-actions"><span class="visually-hidden">Actions</span></th>
+    </tr></thead>
+    <tbody>${template || `<tr><td colspan="${columnCount}" class="empty-table"><span class="empty-icon">${icon('table', 22)}</span>${empty}</td></tr>`}</tbody>
+    </table></div>
+    <div class="table-footer">
+      <span>${matches.length ? `Showing ${start + 1}–${start + visible.length} of ${matches.length} records` : '0 records'}</span>
+      <div class="pagination" aria-label="Pagination">
+        <button class="icon-button" data-action="prev" aria-label="Previous page" ${page === 1 ? 'disabled' : ''}>${icon('chevronLeft', 15)}</button>
+        <span aria-live="polite">Page ${page} of ${totalPages}</span>
+        <button class="icon-button" data-action="next" aria-label="Next page" ${page === totalPages ? 'disabled' : ''}>${icon('chevronRight', 15)}</button>
+      </div>
+    </div>`;
+  if (!isMediator) updateSelection(visible);
+}
+
+function updateSelection(visible = matchedRows().slice((page - 1) * perPage, page * perPage)) {
+  const checkbox = document.querySelector('#select-all');
+  checkbox.checked = visible.length > 0 && visible.every(row => selected.has(row.id));
+  checkbox.indeterminate = visible.some(row => selected.has(row.id)) && !checkbox.checked;
+  const bulkDelete = document.querySelector('#bulk-delete');
+  bulkDelete.hidden = selected.size === 0;
+  bulkDelete.querySelector('span').textContent = `Delete selected (${selected.size})`;
+}
+
+function rowCell(row, column, index) {
+  const value = row.values[column.id];
+  if (!value) return '<td class="missing-value">—</td>';
+  if (column.type === 'status') {
+    const statusClass = { 'In progress': 'progress', 'Awaiting review': 'review', 'Completed': 'completed', 'New': 'new' }[value] || 'new';
+    return `<td><span class="status-chip ${statusClass}"><i></i>${escape(value)}</span></td>`;
+  }
+  if (column.type === 'date') {
+    const date = new Date(value + 'T12:00:00');
+    const formatted = Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+    return `<td class="date-cell">${escape(formatted)}</td>`;
+  }
+  if (index === 0 && column.type === 'text') {
+    const initials = value.split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
+    const hue = [...value].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5;
+    return `<td class="name-cell"><div><span aria-hidden="true" class="avatar avatar-${hue}">${escape(initials)}</span><strong>${escape(value)}</strong></div></td>`;
+  }
+  return `<td>${escape(value)}</td>`;
+}
+
+function mediatorUrl() {
+  const url = new URL('/mediator', location.origin);
+  url.searchParams.set('project', project.code);
+  return url.href;
+}
+
+function accessPage() {
+  return `<div class="page-heading"><h1>Project access</h1><p>Invite a mediator to ${escape(project.name)}.</p></div>
+    <section class="access-card">
+      <div class="access-heading"><span class="stat-icon aqua">${icon('lock', 22)}</span><div><h2>Mediator credentials</h2><p>Share the project link and password with your mediator.</p></div></div>
+      <label class="field">Project ID</label><div class="copy-field"><code>${escape(project.code)}</code><button class="button secondary" data-action="copy-id">${icon('copy', 16)} Copy ID</button></div>
+      <label class="field">Mediator sign-in link</label><div class="copy-field"><span>${escape(mediatorUrl())}</span><button class="button secondary" data-action="copy-link">${icon('copy', 16)} Copy link</button></div>
+      <div class="access-password"><div><strong>Password</strong><p>${project.hasPassword ? 'A password is set for this project.' : 'Set a password before sharing access.'}</p></div><button class="button secondary" data-action="password">${icon('lock', 16)} ${project.hasPassword ? 'Change password' : 'Set password'}</button></div>
+    </section>`;
+}
+
+function renderWorkspace() {
+  if (!project) return;
+  const content = section === 'access' ? accessPage()
+    : section === 'overview' ? hero() + stats() + table()
+      : `<div class="page-heading"><h1>${escape(project.name)}</h1><p>Project ${escape(project.code)}${isMediator ? ' · Mediator workspace' : ''}</p></div>${table()}`;
+  app.innerHTML = `<div class="shell">${sidebar()}<button class="nav-scrim" data-action="close-nav" aria-label="Close navigation" hidden></button>
+    <div class="main-area">${topbar()}<main class="content" id="main-content">${content}</main></div>
+  </div>`;
+  renderRows();
+}
+
+function inputPassword(label, autocomplete, required = true) {
+  return `<label class="field" for="password-field">${label}</label>
+    <div class="password-wrap"><input class="input" id="password-field" name="password" type="password" autocomplete="${autocomplete}" ${required ? 'required' : ''} maxlength="128" ${autocomplete === 'new-password' ? 'minlength="8"' : ''}>
+    <button class="icon-button toggle-password" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${icon('eye', 19)}</button></div>`;
+}
+
+function renderSignIn() {
+  const prefill = new URLSearchParams(location.search).get('project') || '';
+  app.innerHTML = `<main class="signin">
+    <div class="signin-header">${brand()}<a class="button secondary" href="/">${icon('arrowLeft', 16)} Developer workspace</a></div>
+    <div class="signin-card">
+      <span class="stat-icon aqua">${icon('lock', 23)}</span>
+      <h1>Mediator sign-in</h1>
+      <p>Enter the project ID and password shared by your developer.</p>
+      <form id="signin-form">
+        <label class="field" for="signin-project">Project ID</label>
+        <input class="input" id="signin-project" name="code" required maxlength="32" autocomplete="username" value="${escape(prefill)}" placeholder="e.g. NS-1042">
+        ${inputPassword('Project password', 'current-password')}
+        <p class="form-error" role="alert" hidden></p>
+        <button class="button primary signin-submit" type="submit">Sign in ${icon('chevronRight', 17)}</button>
+      </form>
+    </div>
+  </main>`;
+  const form = document.querySelector('#signin-form');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    await submit(form, async () => {
+      project = await api('mediator/session', 'POST', Object.fromEntries(new FormData(form)));
+      resetTable();
+      renderWorkspace();
+    });
+  });
+}
+
+function openDialog(title, description, content, buttonText, onSubmit, options = {}) {
+  dialog.innerHTML = `<div class="dialog-heading">
+    <div><h2 id="dialog-title">${escape(title)}</h2>${description ? `<p>${escape(description)}</p>` : ''}</div>
+    <button class="icon-button" type="button" data-action="close-dialog" aria-label="Close dialog">${icon('x', 19)}</button>
+  </div>
+  <form id="dialog-form">
+    <div class="dialog-content">${content}<p class="form-error" role="alert" hidden></p><p class="dialog-status" role="status" hidden></p></div>
+    <div class="dialog-footer">
+      <button class="button secondary" type="button" data-action="close-dialog">${onSubmit ? 'Cancel' : 'Done'}</button>
+      ${onSubmit ? `<button class="button ${options.danger ? 'danger' : 'primary'}" type="submit">${escape(buttonText)}</button>` : ''}
+    </div>
+  </form>`;
+  if (!dialog.open) dialog.showModal();
+  const form = document.querySelector('#dialog-form');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (onSubmit) await submit(form, () => onSubmit(form));
+  });
+  return form;
+}
+
+async function submit(form, task) {
+  const button = form.querySelector('[type="submit"]');
+  const errorMessage = form.querySelector('.form-error');
+  button.disabled = true;
+  errorMessage.hidden = true;
+  try {
+    await task();
+  } catch (error) {
+    errorMessage.textContent = error.message;
+    errorMessage.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function createDialog() {
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(3)), byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+  openDialog('Create a project', 'Choose a project ID and password to share with your mediator.', `
+    <label class="field" for="project-name">Project name</label>
+    <input id="project-name" class="input" name="name" required maxlength="80" autofocus placeholder="e.g. Northstar Onboarding">
+    <label class="field" for="project-code">Project ID</label>
+    <input id="project-code" class="input" name="code" required minlength="3" maxlength="32" pattern="[A-Za-z0-9\\-]+" value="PRJ-${random}">
+    ${inputPassword('Mediator password', 'new-password')}
+    <p class="field-hint">Use at least 8 characters.</p>`, 'Create project', async form => {
+    const fields = Object.fromEntries(new FormData(form));
+    const created = await api('developer/projects', 'POST', fields);
+    projects.unshift(created);
+    updateProject(created);
+    localStorage.setItem('relay-project', created.id);
+    section = 'overview';
+    resetTable();
+    dialog.close();
+    renderWorkspace();
+    notify('Project created.');
+    sharePasswords.set(created.id, fields.password);
+    shareDialog();
+  });
+}
+
+function shareDialog() {
+  if (!project.hasPassword) return passwordDialog(true);
+  openDialog('Share project', 'Send the sign-in link and project password to your mediator.', `
+    <label class="field">Project ID</label><div class="copy-field"><code>${escape(project.code)}</code><button type="button" class="button secondary" data-action="copy-id">${icon('copy', 16)} Copy ID</button></div>
+    <label class="field">Mediator sign-in link</label><div class="copy-field"><span>${escape(mediatorUrl())}</span><button type="button" class="button secondary" data-action="copy-link">${icon('copy', 16)} Copy link</button></div>
+    ${sharePasswords.has(project.id) ? `<button type="button" class="button secondary copy-invite" data-action="copy-invite">${icon('copy', 16)} Copy link and password</button>` : '<p class="field-hint">Use the password you set for this project. You can change it in Project access.</p>'}`);
+}
+
+function passwordDialog(thenShare = false) {
+  openDialog(project.hasPassword ? 'Change mediator password' : 'Set mediator password',
+    project.hasPassword ? 'Changing the password signs out any active mediators.' : 'Set a password before sharing access to this project.',
+    `${inputPassword('New password', 'new-password')}<p class="field-hint">Use at least 8 characters.</p>`, 'Save password', async form => {
+      const password = new FormData(form).get('password');
+      updateProject(await api(routeKey() + '/password', 'PUT', { password }));
+      sharePasswords.set(project.id, password);
+      dialog.close();
+      renderWorkspace();
+      notify('Project password saved.');
+      if (thenShare) shareDialog();
+    });
+}
+
+function layoutDialog() {
+  const original = project;
+  const columns = original.columns.map(column => ({ ...column }));
+  const form = openDialog('Edit table layout', 'Choose how many rows and columns your table needs.', `
+    <div class="count-fields">
+      <div><label class="field" for="row-count">Rows</label><input class="input" id="row-count" type="number" min="0" max="200" name="rows" required value="${original.rows.length}"></div>
+      <div><label class="field" for="column-count">Columns</label><input class="input" id="column-count" type="number" min="1" max="20" name="columns" required value="${columns.length}"></div>
+    </div>
+    <div class="layout-heading"><strong>Columns</strong><span>Field type</span></div>
+    <div id="column-fields"></div>
+    <div id="layout-warning" class="layout-warning" hidden><p></p><label><input type="checkbox"> Confirm removal</label></div>
+  `, 'Save layout', async () => {
+    const count = Number(form.elements.columns.value);
+    const rowCount = Number(form.elements.rows.value);
+    const next = await api(routeKey() + '/layout', 'PUT', {
+      columns: columns.slice(0, count),
+      rowCount,
+      schemaVersion: original.schemaVersion,
+      rowsVersion: original.rowsVersion || 0,
+    });
+    updateProject(next);
+    resetTable();
+    dialog.close();
+    renderWorkspace();
+    notify('Table layout saved.');
+  });
+  const columnParent = document.querySelector('#column-fields');
+  const warning = document.querySelector('#layout-warning');
+  const confirmation = warning.querySelector('input');
+  const renderFields = () => {
+    const count = Number(form.elements.columns.value);
+    if (!form.elements.columns.validity.valid) return;
+    while (columns.length < count) columns.push({ name: 'Column ' + (columns.length + 1), type: 'text' });
+    columnParent.innerHTML = columns.slice(0, count).map((column, index) => `
+      <div class="column-field"><span>${index + 1}</span>
+        <input class="input" required maxlength="60" aria-label="Column ${index + 1} name" data-name-index="${index}" value="${escape(column.name)}">
+        <select class="input" aria-label="Column ${index + 1} type" data-type-index="${index}" ${index < original.columns.length ? 'disabled' : ''}>
+          ${Object.entries(types).map(([key, name]) => `<option value="${key}" ${column.type === key ? 'selected' : ''}>${name}</option>`).join('')}
+        </select>
+      </div>`).join('');
+  };
+  function showWarning() {
+    const rowsToRemove = Math.max(0, original.rows.length - Number(form.elements.rows.value));
+    const colsToRemove = Math.max(0, original.columns.length - Number(form.elements.columns.value));
+    const removals = [];
+    if (rowsToRemove) removals.push(`${rowsToRemove} ${rowsToRemove === 1 ? 'row' : 'rows'}`);
+    if (colsToRemove) removals.push(`${colsToRemove} ${colsToRemove === 1 ? 'column' : 'columns'}`);
+    warning.hidden = removals.length === 0;
+    confirmation.checked = false;
+    confirmation.required = !warning.hidden;
+    warning.querySelector('p').textContent = `Saving will remove ${removals.join(' and ')} and any data they contain.`;
+  }
+  form.elements.columns.addEventListener('change', () => { renderFields(); showWarning(); });
+  form.elements.rows.addEventListener('input', showWarning);
+  columnParent.addEventListener('input', event => {
+    const { nameIndex, typeIndex } = event.target.dataset;
+    if (nameIndex !== undefined) columns[nameIndex].name = event.target.value;
+    if (typeIndex !== undefined) columns[typeIndex].type = event.target.value;
+  });
+  renderFields();
+}
+
+function recordDialog(row) {
+  const original = project;
+  const fields = original.columns.map(column => {
+    const value = row?.values[column.id] || '';
+    const name = 'field-' + column.id;
+    const label = `<label class="field" for="${name}">${escape(column.name)}</label>`;
+    if (column.type === 'status') {
+      return label + `<select class="input" id="${name}" name="${name}"><option value="">Select a status</option>
+        ${statuses.map(status => `<option ${value === status ? 'selected' : ''}>${status}</option>`).join('')}</select>`;
+    }
+    const type = column.type === 'phone' ? 'tel' : column.type;
+    return label + `<input id="${name}" class="input" type="${type}" name="${name}" maxlength="500" value="${escape(value)}">`;
+  }).join('');
+  openDialog(row ? 'Edit client record' : 'Add a client', '', fields, row ? 'Save changes' : 'Add client', async form => {
+    const values = Object.fromEntries(original.columns.map(column => [column.id, form.elements['field-' + column.id].value]));
+    if (!Object.values(values).some(value => value.trim())) throw new Error('Fill in at least one client field.');
+    const next = await api(routeKey() + '/rows' + (row ? '/' + row.id : ''), row ? 'PATCH' : 'POST', {
+      schemaVersion: original.schemaVersion,
+      rowVersion: row?.version || 0,
+      values,
+    });
+    updateProject(next);
+    if (!row) {
+      resetTable();
+      page = Math.ceil(next.rows.length / perPage);
+    }
+    dialog.close();
+    renderWorkspace();
+    notify(row ? 'Client record saved.' : 'Client added.');
+  });
+}
+
+function bulkDelete() {
+  const count = selected.size;
+  openDialog(count === 1 ? 'Delete this record?' : `Delete ${count} records?`, 'This permanently removes the selected client details.', '', 'Delete records', async () => {
+    updateProject(await api(routeKey() + '/rows', 'PUT', { ids: [...selected], schemaVersion: project.schemaVersion }));
+    selected.clear();
+    dialog.close();
+    renderWorkspace();
+    notify('Selected records deleted.');
+  }, { danger: true });
+}
+
+async function copy(text, message) {
+  try {
+    if (!navigator.clipboard) throw new Error();
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const scratch = document.createElement('textarea');
+    scratch.value = text;
+    scratch.style.position = 'fixed';
+    scratch.style.opacity = '0';
+    (dialog.open ? dialog : app).append(scratch);
+    scratch.select();
+    const copied = document.execCommand('copy');
+    scratch.remove();
+    if (!copied) return notify('Copy is unavailable in this browser.');
+  }
+  notify(message);
+}
+
+function setNavigation(open) {
+  document.querySelector('.shell')?.classList.toggle('nav-open', open);
+  document.querySelector('.nav-toggle')?.setAttribute('aria-expanded', String(open));
+  const scrim = document.querySelector('.nav-scrim');
+  if (scrim) scrim.hidden = !open;
+  document.querySelector(open ? '.mobile-close' : '.nav-toggle')?.focus();
+}
+
+const actions = {
+  create: createDialog,
+  share: shareDialog,
+  password: () => passwordDialog(),
+  layout: layoutDialog,
+  add: () => recordDialog(),
+  'bulk-delete': bulkDelete,
+  'close-dialog': () => dialog.close(),
+  'open-nav': () => setNavigation(true),
+  'close-nav': () => setNavigation(false),
+  prev: () => { page -= 1; renderRows(); document.querySelector('[data-action="prev"]:not(:disabled), [data-action="next"]:not(:disabled)')?.focus(); },
+  next: () => { page += 1; renderRows(); document.querySelector('[data-action="next"]:not(:disabled), [data-action="prev"]:not(:disabled)')?.focus(); },
+  'copy-id': () => copy(project.code, 'Project ID copied.'),
+  'copy-link': () => copy(mediatorUrl(), 'Sign-in link copied.'),
+  'copy-invite': () => copy(`Project: ${project.name}\nSign-in link: ${mediatorUrl()}\nProject ID: ${project.code}\nPassword: ${sharePasswords.get(project.id)}`, 'Invitation copied.'),
+  'toggle-password': button => {
+    const input = button.previousElementSibling;
+    const reveal = input.type === 'password';
+    input.type = reveal ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(reveal));
+    button.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+    button.innerHTML = icon(reveal ? 'eyeOff' : 'eye', 19);
+  },
+  'sign-out': async button => {
+    button.disabled = true;
+    try {
+      await api('mediator/sign-out', 'POST', {});
+      project = null;
+      renderSignIn();
+    } catch (error) {
+      notify(error.message);
+      button.disabled = false;
+    }
+  },
+};
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.action) return actions[button.dataset.action]?.(button);
+  if (button.dataset.section) {
+    section = button.dataset.section;
+    if (section === 'clients' && project.rows.length === 0) resetTable();
+    renderWorkspace();
+  }
+  if (button.dataset.project && button.dataset.project !== project.id) {
+    project = projects.find(item => item.id === button.dataset.project);
+    localStorage.setItem('relay-project', project.id);
+    resetTable();
+    section = 'overview';
+    renderWorkspace();
+  }
+  if (button.dataset.rowEdit) recordDialog(project.rows.find(row => row.id === button.dataset.rowEdit));
+});
+
+document.addEventListener('input', event => {
+  if (event.target.id !== 'search') return;
+  query = event.target.value;
+  page = 1;
+  renderRows();
+});
+
+document.addEventListener('change', event => {
+  const input = event.target;
+  if (input.id === 'status-filter') {
+    statusFilter = input.value;
+    page = 1;
+    renderRows();
+  }
+  if (input.dataset.rowCheck) {
+    if (input.checked) selected.add(input.dataset.rowCheck);
+    else selected.delete(input.dataset.rowCheck);
+    updateSelection();
+  }
+  if (input.id === 'select-all') {
+    document.querySelectorAll('[data-row-check]').forEach(checkbox => {
+      checkbox.checked = input.checked;
+      if (input.checked) selected.add(checkbox.dataset.rowCheck);
+      else selected.delete(checkbox.dataset.rowCheck);
+    });
+    updateSelection();
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.querySelector('.nav-open')) setNavigation(false);
+});
+
+async function boot() {
+  try {
+    if (isMediator) {
+      try {
+        project = await api('mediator/session');
+        const code = new URLSearchParams(location.search).get('project');
+        if (code && code.toUpperCase() !== project.code) return renderSignIn();
+      } catch (error) {
+        if (error.status === 401) return renderSignIn();
+        throw error;
+      }
+    } else {
+      ({ projects } = await api('developer/workspace'));
+      project = projects.find(item => item.id === localStorage.getItem('relay-project')) || projects[0];
+    }
+    renderWorkspace();
+  } catch (error) {
+    app.innerHTML = `<main class="error-page">${brand()}<h1>Couldn’t load your workspace</h1><p>${escape(error.message)}</p><a class="button primary" href="">Try again</a></main>`;
+  }
+}
+
+boot();
