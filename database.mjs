@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BlobPreconditionFailedError, get, put } from '@vercel/blob';
+import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from '@vercel/blob';
 import pg from 'pg';
 
 const schema = `
@@ -115,7 +115,12 @@ async function sqliteDatabase() {
 const snapshotPath = 'relay-db.sqlite';
 
 async function snapshotRequest(DatabaseSync, task, write) {
-  const current = await get(snapshotPath, { access: 'private', useCache: false });
+  const metadata = await head(snapshotPath).catch(error => {
+    if (error instanceof BlobNotFoundError) return null;
+    throw error;
+  });
+  const current = metadata && await get(metadata.url, { access: 'private', useCache: false });
+  if (metadata && !current) throw new Error('The workspace snapshot metadata exists but content is unavailable.');
   const directory = await mkdtemp(join(tmpdir(), 'relay-db-'));
   const filename = join(directory, snapshotPath);
   try {
@@ -135,7 +140,7 @@ async function snapshotRequest(DatabaseSync, task, write) {
         access: 'private',
         addRandomSuffix: false,
         contentType: 'application/octet-stream',
-        ...(current && { ifMatch: current.blob.etag }),
+        ...(metadata && { ifMatch: metadata.etag }),
       });
     }
     return result;
