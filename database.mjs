@@ -1,5 +1,8 @@
 import { mkdirSync } from 'node:fs';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { BlobPreconditionFailedError, get, put } from '@vercel/blob';
 import pg from 'pg';
 
 const schema = `
@@ -65,22 +68,31 @@ async function postgresDatabase(connectionString) {
     : task(postgresQueries(pool));
 }
 
-async function sqliteDatabase() {
-  const { DatabaseSync } = await import('node:sqlite');
-  const dataDir = resolve(process.env.RELAY_DATA_DIR || join(import.meta.dirname, 'work'));
-  mkdirSync(dataDir, { recursive: true });
-  const sqlite = new DatabaseSync(join(dataDir, 'relay.sqlite'));
-  sqlite.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+function initializeSqlite(sqlite) {
+  sqlite.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   sqlite.exec(schema);
   if (!sqlite.prepare('PRAGMA table_info(projects)').all().some(column => column.name === 'created_at')) {
     sqlite.exec('ALTER TABLE projects ADD COLUMN created_at BIGINT NOT NULL DEFAULT 0');
   }
-  const queries = {
+}
+
+function sqliteQueries(sqlite) {
+  return {
     get: (sql, ...values) => sqlite.prepare(sql).get(...values),
     all: (sql, ...values) => sqlite.prepare(sql).all(...values),
     run: (sql, ...values) => sqlite.prepare(sql).run(...values),
     projectOrder: 'rowid DESC',
   };
+}
+
+async function sqliteDatabase() {
+  const { DatabaseSync } = await import('node:sqlite');
+  const dataDir = resolve(process.env.RELAY_DATA_DIR || join(import.meta.dirname, 'work'));
+  mkdirSync(dataDir, { recursive: true });
+  const sqlite = new DatabaseSync(join(dataDir, 'relay.sqlite'));
+  sqlite.exec('PRAGMA journal_mode = WAL');
+  initializeSqlite(sqlite);
+  const queries = sqliteQueries(sqlite);
   let queued = Promise.resolve();
   return (task, write) => {
     const operation = queued.then(async () => {
@@ -100,15 +112,66 @@ async function sqliteDatabase() {
   };
 }
 
+const snapshotPath = 'relay-db.sqlite';
+
+async function snapshotRequest(DatabaseSync, task, write) {
+  const current = await get(snapshotPath, { access: 'private', useCache: false });
+  const directory = await mkdtemp(join(tmpdir(), 'relay-db-'));
+  const filename = join(directory, snapshotPath);
+  try {
+    if (current) await writeFile(filename, current.stream, { mode: 0o600 });
+    const sqlite = new DatabaseSync(filename);
+    let result;
+    let changed;
+    try {
+      initializeSqlite(sqlite);
+      result = await task(sqliteQueries(sqlite));
+      changed = sqlite.prepare('SELECT total_changes() AS count').get().count > 0;
+    } finally {
+      sqlite.close();
+    }
+    if (write && changed) {
+      await put(snapshotPath, await readFile(filename), {
+        access: 'private',
+        addRandomSuffix: false,
+        contentType: 'application/octet-stream',
+        ...(current && { ifMatch: current.blob.etag }),
+      });
+    }
+    return result;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+async function blobDatabase() {
+  const { DatabaseSync } = await import('node:sqlite');
+  return async (task, write) => {
+    // A private snapshot gives each request a consistent database. Conditional writes prevent lost updates across instances.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        return await snapshotRequest(DatabaseSync, task, write);
+      } catch (error) {
+        const conflict = error instanceof BlobPreconditionFailedError
+          || (error.name === 'BlobError' && /blob already exists/i.test(error.message));
+        if (!conflict) throw error;
+      }
+    }
+    throw Object.assign(new Error('The workspace is busy. Try saving again.'), { status: 409 });
+  };
+}
+
 let connection;
 
 export async function withDatabase(task, write) {
   if (!connection) {
     const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-    if (process.env.VERCEL && !url) {
+    const useBlob = process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN;
+    if (process.env.VERCEL && !url && !useBlob) {
       throw Object.assign(new Error('The hosted database is not configured.'), { status: 503 });
     }
-    connection = (url ? postgresDatabase(url) : sqliteDatabase()).catch(error => {
+    const connect = url ? postgresDatabase(url) : useBlob ? blobDatabase() : sqliteDatabase();
+    connection = connect.catch(error => {
       connection = undefined;
       throw error;
     });

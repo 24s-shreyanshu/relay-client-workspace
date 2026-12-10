@@ -273,7 +273,10 @@ export default async function handleApi(request, response) {
     if (method !== 'GET' && request.headers['sec-fetch-site'] === 'cross-site') fail(403, 'Open Relay to make this change.');
     const body = method === 'GET' ? null : await readBody(request);
     const write = method !== 'GET' || path === '/api/developer/workspace';
-    const { status, data } = await withDatabase(db => api(db, request, response, path, body), write);
+    const { status, data } = await withDatabase(db => {
+      response.removeHeader('Set-Cookie');
+      return api(db, request, response, path, body);
+    }, write);
     response.statusCode = status;
     response.end(JSON.stringify(data));
   } catch (error) {
