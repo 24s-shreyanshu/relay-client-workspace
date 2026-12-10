@@ -391,7 +391,8 @@ function renderDeveloperSignIn(register = false) {
       <p>${register ? 'Already have projects? Create your account in the browser you used to set them up.' : 'Sign in to manage your projects and client records.'}</p>
       <form id="signin-form">
         <label class="field" for="developer-username">Username</label>
-        <input class="input" id="developer-username" name="username" required minlength="3" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false">
+        <input class="input" id="developer-username" name="username" required minlength="3" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" ${register ? 'aria-describedby="username-hint"' : ''}>
+        ${register ? '<p class="field-hint" id="username-hint">Use 3–32 characters. Letters, numbers, spaces, dots, underscores, and hyphens are allowed. Start with a letter or number.</p>' : ''}
         ${inputPassword('Password', register ? 'new-password' : 'current-password', 12)}
         ${register ? '<p class="field-hint">Use at least 12 characters.</p>' : ''}
         <p class="form-error" role="alert" hidden></p>

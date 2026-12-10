@@ -126,8 +126,8 @@ function recordAttempt(db, address, expires) {
 
 async function registerDeveloper(db, request, response, body) {
   const username = usernameFrom(body);
-  if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) {
-    fail(400, 'Use 3–32 letters, numbers, dots, underscores, or hyphens, starting with a letter or number.');
+  if (!/^[a-z0-9][a-z0-9 ._-]{2,31}$/.test(username)) {
+    fail(400, 'Use 3–32 letters, numbers, spaces, dots, underscores, or hyphens. Start with a letter or number.');
   }
   const password = validPassword(body.password, 12);
   const { address, now, attempts } = await loginLimit(db, request, 'register');
