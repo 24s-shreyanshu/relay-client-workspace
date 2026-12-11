@@ -5,6 +5,7 @@
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/relay?relayPath=:path" },
     { "source": "/developer", "destination": "/index.html" },
-    { "source": "/mediator", "destination": "/index.html" }
+    { "source": "/mediator", "destination": "/index.html" },
+    { "source": "/workspaces", "destination": "/index.html" }
   ]
 }

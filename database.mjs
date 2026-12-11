@@ -21,6 +21,15 @@ const schema = `
   CREATE TABLE IF NOT EXISTS mediator_sessions (
     token TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), expires BIGINT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS account_identities (
+    subject TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES developer_accounts(owner),
+    provider TEXT NOT NULL, email TEXT, phone TEXT, display_name TEXT
+  );
+  CREATE TABLE IF NOT EXISTS project_members (
+    owner TEXT NOT NULL REFERENCES developer_accounts(owner), project_id TEXT NOT NULL REFERENCES projects(id),
+    joined_at BIGINT NOT NULL, PRIMARY KEY (owner, project_id)
+  );
+  CREATE INDEX IF NOT EXISTS project_members_owner ON project_members (owner);
   CREATE TABLE IF NOT EXISTS login_limits (
     address TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires BIGINT NOT NULL
   );

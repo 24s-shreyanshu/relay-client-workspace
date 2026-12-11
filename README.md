@@ -1,6 +1,6 @@
 # Relay
 
-Relay gives developers and mediators a shared client table. Developers create an account at `/developer` to manage projects, choose the table layout, and set mediator passwords. Mediators sign in at `/mediator` with their project ID and password and can update client records. The public homepage only offers these two sign-in routes.
+Relay gives developers and mediators a shared client table. Developers create an account at `/developer` to manage projects, choose the table layout, and set mediator passwords. Mediators sign in at `/mediator` with their project ID and password and can update client records. The public homepage keeps client information behind sign-in. At `/workspaces`, one personal account lists owned developer projects and joined mediator workspaces across devices.
 
 If you created projects before developer accounts were introduced, create your account in the same browser and on the same site so Relay can attach those projects to your account.
 
@@ -22,3 +22,15 @@ Open `http://localhost:3000`. Local development uses SQLite by default and keeps
 3. Deploy to Production. Open the assigned Vercel domain, create a developer account, and use **New project** to test a developer workspace. Open **Mediator** in a separate browser session to test the invitation.
 
 A new developer account starts with an empty workspace. A mediator's invitation grants access to one project and can be revoked by changing that project's password.
+
+## Personal accounts and workspace history
+
+Existing developer accounts also work at `/workspaces`. Mediators can create a personal Relay account, join each project once with its project ID and password, and return through the same account. Access remains checked on the server. Project password rotation revokes saved mediator memberships and active project sessions.
+
+Google and verified phone sign-in are implemented using Firebase Authentication, with server-side signature, audience, issuer, sign-in-age, account-status, and revocation checks. They require Firebase configuration before their buttons appear. Existing accounts can connect new sign-in identities from the workspace dashboard. Accounts are never merged solely by matching email.
+
+Follow [Firebase setup](docs/FIREBASE_SETUP.md) to activate the providers. No service-account private key is required.
+
+## Tests
+
+Run `npm test` with Node.js 24. Tests use an isolated local database and controlled identity-provider responses. Real Google consent and SMS delivery require a configured Firebase project and a final integration check.

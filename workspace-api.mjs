@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { withDatabase } from './database.mjs';
+import { handleAccountApi, saveCurrentProject } from './accounts.mjs';
+import { identityConfig } from './identity.mjs';
 
 const statuses = ['New', 'In progress', 'Awaiting review', 'Completed'];
 const fieldTypes = ['text', 'email', 'phone', 'date', 'status'];
@@ -115,6 +117,8 @@ function usernameFrom(body) {
 }
 
 async function startDeveloperSession(db, request, response, owner) {
+  // A new session replaces any renewal scheduled for the old cookie during identity linking.
+  request.renewedSessionCookie = null;
   const now = Date.now();
   const duration = sessionDuration;
   const existing = readCookie(request, developerCookie);
@@ -161,6 +165,7 @@ async function registerDeveloper(db, request, response, body) {
   else await db.run('INSERT INTO developers (token) VALUES (?)', owner);
   await db.run('INSERT INTO developer_accounts (username, owner, secret) VALUES (?, ?, ?)', username, owner, passwordHash(password));
   await startDeveloperSession(db, request, response, owner);
+  await saveCurrentProject(db, request, owner, readCookie);
   return result({}, 201);
 }
 
@@ -175,10 +180,18 @@ async function signInDeveloper(db, request, response, body) {
     return result({ error: 'That username or password is incorrect.' }, 401);
   }
   await startDeveloperSession(db, request, response, account.owner);
+  await saveCurrentProject(db, request, account.owner, readCookie);
   return result({});
 }
 
-async function mediatorProject(db, request) {
+async function mediatorProject(db, request, projectId) {
+  if (projectId && readCookie(request, developerCookie)) {
+    const owner = await developer(db, request);
+    const row = await getProject(db, projectId);
+    const membership = row && await db.get('SELECT owner FROM project_members WHERE owner = ? AND project_id = ?', owner, projectId);
+    if (!row || row.owner !== owner && !membership) fail(404, 'Project not found.');
+    return row;
+  }
   const session = await authenticatedSession(db, request, 'relay_mediator', 'mediator_sessions');
   return getProject(db, session.project_id);
 }
@@ -246,6 +259,18 @@ function compatibleFieldValue(value, type) {
 async function api(db, request, response, path, body) {
   const method = request.method;
 
+  if (path === '/api/account/register' && method === 'POST') return registerDeveloper(db, request, response, body);
+  if (path === '/api/account/session' && method === 'POST') return signInDeveloper(db, request, response, body);
+  if (path === '/api/account/sign-out' && method === 'POST') {
+    for (const [cookie, table] of [[developerCookie, 'developer_sessions'], ['relay_mediator', 'mediator_sessions']]) {
+      const token = readCookie(request, cookie);
+      if (token) await db.run('DELETE FROM ' + table + ' WHERE token = ?', token);
+      setCookie(request, response, cookie, '', 0);
+    }
+    return result({});
+  }
+  if (path.startsWith('/api/account/')) return handleAccountApi(db, request, response, path, body, { fail, result, developer, readCookie, publicProject, passwordHash, startDeveloperSession, loginLimit, recordAttempt, verifyPassword });
+
   if (path === '/api/developer/register' && method === 'POST') return registerDeveloper(db, request, response, body);
   if (path === '/api/developer/session' && method === 'POST') return signInDeveloper(db, request, response, body);
   if (path === '/api/developer/sign-out' && method === 'POST') {
@@ -276,7 +301,7 @@ async function api(db, request, response, path, body) {
   }
 
   if (path === '/api/mediator/session') {
-    if (method === 'GET') return result(publicProject(await mediatorProject(db, request)));
+    if (method === 'GET') return result(publicProject(await mediatorProject(db, request, new URL(request.url, 'http://localhost').searchParams.get('projectId'))));
     if (method === 'POST') {
       const { address, now, attempts } = await loginLimit(db, request, 'mediator');
       if (attempts >= 20) return result({ error: 'Too many attempts. Try again in a minute.' }, 429);
@@ -291,6 +316,12 @@ async function api(db, request, response, path, body) {
       const token = issueCookie(request, response, 'relay_mediator', duration);
       await db.run('DELETE FROM mediator_sessions WHERE expires <= ?', now);
       await db.run('INSERT INTO mediator_sessions (token, project_id, expires) VALUES (?, ?, ?)', token, project.id, now + duration * 1000);
+      if (readCookie(request, developerCookie)) {
+        try {
+          const owner = await developer(db, request);
+          if (owner !== project.owner) await db.run('INSERT INTO project_members (owner, project_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (owner, project_id) DO NOTHING', owner, project.id, Date.now());
+        } catch (error) { if (error.status !== 401) throw error; }
+      }
       return result(publicProject(project));
     }
   }
@@ -307,7 +338,7 @@ async function api(db, request, response, path, body) {
   if (!route) fail(404, 'This action is unavailable.');
   const [, role, projectId, action, rowId] = route;
   const owner = role === 'developer' ? await developer(db, request) : null;
-  const project = role === 'developer' ? await getProject(db, projectId) : await mediatorProject(db, request);
+  const project = role === 'developer' ? await getProject(db, projectId) : await mediatorProject(db, request, projectId);
   if (!project || project.id !== projectId || (owner && project.owner !== owner)) {
     fail(404, 'Project not found.');
   }
@@ -317,6 +348,7 @@ async function api(db, request, response, path, body) {
     const secret = passwordHash(validPassword(body.password));
     await db.run('UPDATE projects SET secret = ? WHERE id = ?', secret, project.id);
     await db.run('DELETE FROM mediator_sessions WHERE project_id = ?', project.id);
+    await db.run('DELETE FROM project_members WHERE project_id = ?', project.id);
     return result(publicProject({ ...project, secret }));
   }
 
@@ -359,8 +391,12 @@ export default async function handleApi(request, response) {
     if (method === 'GET' && path === '/api/developer/workspace' && !readCookie(request, developerCookie)) {
       fail(401, 'Sign in to your developer account.');
     }
+    if (method === 'GET' && path === '/api/account/config') {
+      response.statusCode = 200;
+      return response.end(JSON.stringify(identityConfig()));
+    }
     const body = method === 'GET' ? null : await readBody(request);
-    const write = method !== 'GET' || path === '/api/developer/workspace' || path === '/api/mediator/session';
+    const write = method !== 'GET' || path === '/api/developer/workspace' || path === '/api/mediator/session' || path.startsWith('/api/account/');
     const { status, data } = await withDatabase(db => {
       response.removeHeader('Set-Cookie');
       request.renewedSessionCookie = null;
