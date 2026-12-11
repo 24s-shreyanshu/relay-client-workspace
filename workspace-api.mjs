@@ -211,14 +211,36 @@ function changeTable(db, project, body) {
     const name = typeof column?.name === 'string' ? column.name.trim() : '';
     if (!name || name.length > 60 || !fieldTypes.includes(column?.type)) fail(400, 'Give each column a name and type.');
     const previous = data.columns[index];
-    return { id: previous?.id || randomUUID(), name, type: previous?.type || column.type };
+    return { id: previous?.id || randomUUID(), name, type: column.type };
   });
+  for (const [index, column] of nextColumns.entries()) {
+    if (!data.columns[index] || data.columns[index].type === column.type) continue;
+    for (const [rowIndex, row] of data.rows.slice(0, rowCount).entries()) {
+      const value = row.values[column.id] || '';
+      if (!value) continue;
+      const compatible = compatibleFieldValue(value, column.type);
+      if (!compatible) {
+        fail(400, `Row ${rowIndex + 1} in “${column.name}” does not match the ${column.type} type. Update that value first, then change the field type.`);
+      }
+    }
+  }
   const rows = data.rows.slice(0, rowCount).map(row => ({
     ...row,
     values: Object.fromEntries(nextColumns.map(column => [column.id, row.values[column.id] || ''])),
   }));
   while (rows.length < rowCount) rows.push({ id: randomUUID(), values: {} });
   return updateData(db, project, { ...data, columns: nextColumns, rows, schemaVersion: data.schemaVersion + 1 });
+}
+
+function compatibleFieldValue(value, type) {
+  if (type === 'status') return statuses.includes(value);
+  if (type === 'email') return /^[^\s@]+@[^\s@]+$/.test(value);
+  if (type === 'date') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00.000Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+  return true;
 }
 
 async function api(db, request, response, path, body) {

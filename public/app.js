@@ -548,6 +548,7 @@ function layoutDialog() {
     </div>
     <div class="layout-heading"><strong>Columns</strong><span>Field type</span></div>
     <div id="column-fields"></div>
+    <p class="field-hint">Existing values are kept. Date, email, and status fields require matching values.</p>
     <div id="layout-warning" class="layout-warning" hidden><p></p><label><input type="checkbox"> Confirm removal</label></div>
   `, 'Save layout', async () => {
     const count = Number(form.elements.columns.value);
@@ -574,7 +575,7 @@ function layoutDialog() {
     columnParent.innerHTML = columns.slice(0, count).map((column, index) => `
       <div class="column-field"><span>${index + 1}</span>
         <input class="input" required maxlength="60" aria-label="Column ${index + 1} name" data-name-index="${index}" value="${escape(column.name)}">
-        <select class="input" aria-label="Column ${index + 1} type" data-type-index="${index}" ${index < original.columns.length ? 'disabled' : ''}>
+        <select class="input" aria-label="Column ${index + 1} type" data-type-index="${index}">
           ${Object.entries(types).map(([key, name]) => `<option value="${key}" ${column.type === key ? 'selected' : ''}>${name}</option>`).join('')}
         </select>
       </div>`).join('');
