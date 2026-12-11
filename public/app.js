@@ -358,7 +358,7 @@ function renderLanding() {
         <p class="landing-description">Bring your clients, projects, and mediators into one focused workspace. A clear path from the first lead to the final handoff.</p>
         <div class="landing-actions">
           <a href="/developer" class="button primary large-button">Enter your workspace ${icon('external', 18)}</a>
-          <a href="/mediator" class="landing-secondary">Have a project invite? ${icon('chevronRight', 15)}</a>
+          <a href="/mediator" class="landing-secondary">Mediator sign-in ${icon('chevronRight', 15)}</a>
         </div>
         <p class="privacy-note">${icon('lock', 14)} Client details are available after sign-in.</p>
       </div>
