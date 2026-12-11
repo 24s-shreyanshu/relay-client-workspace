@@ -8,9 +8,11 @@ const defaultColumns = [
   ['status', 'Status', 'status'], ['date', 'Last updated', 'date'],
 ].map(([id, name, type]) => ({ id, name, type }));
 const developerCookie = 'relay_developer_session';
+const sessionDuration = 60 * 60 * 24 * 30;
+const renewalWindow = 60 * 60 * 24;
 
-function fail(status, message) {
-  throw Object.assign(new Error(message), { status });
+function fail(status, message, code) {
+  throw Object.assign(new Error(message), { status, code });
 }
 
 function result(data, status = 200) {
@@ -89,10 +91,23 @@ function publicProject(row) {
 }
 
 async function developer(db, request) {
-  const token = readCookie(request, developerCookie);
-  const session = token && await db.get('SELECT owner FROM developer_sessions WHERE token = ? AND expires > ?', token, Date.now());
-  if (!session) fail(401, 'Sign in to your developer account.');
+  const session = await authenticatedSession(db, request, developerCookie, 'developer_sessions');
   return session.owner;
+}
+
+async function authenticatedSession(db, request, cookie, table) {
+  const token = readCookie(request, cookie);
+  if (!token) fail(401, 'Sign in to continue.', 'authentication_required');
+  const session = await db.get('SELECT * FROM ' + table + ' WHERE token = ?', token);
+  const now = Date.now();
+  if (!session || Number(session.expires) <= now) {
+    fail(401, 'Your session has expired. Sign in again to continue.', 'session_expired');
+  }
+  if (Number(session.expires) - now < (sessionDuration - renewalWindow) * 1000) {
+    await db.run('UPDATE ' + table + ' SET expires = ? WHERE token = ?', now + sessionDuration * 1000, token);
+    request.renewedSessionCookie = { name: cookie, duration: sessionDuration };
+  }
+  return session;
 }
 
 function usernameFrom(body) {
@@ -101,7 +116,7 @@ function usernameFrom(body) {
 
 async function startDeveloperSession(db, request, response, owner) {
   const now = Date.now();
-  const duration = 60 * 60 * 12;
+  const duration = sessionDuration;
   const existing = readCookie(request, developerCookie);
   if (existing) await db.run('DELETE FROM developer_sessions WHERE token = ?', existing);
   await db.run('DELETE FROM developer_sessions WHERE expires <= ?', now);
@@ -164,9 +179,7 @@ async function signInDeveloper(db, request, response, body) {
 }
 
 async function mediatorProject(db, request) {
-  const token = readCookie(request, 'relay_mediator');
-  const session = token && await db.get('SELECT project_id FROM mediator_sessions WHERE token = ? AND expires > ?', token, Date.now());
-  if (!session) fail(401, 'Sign in with your project ID and password.');
+  const session = await authenticatedSession(db, request, 'relay_mediator', 'mediator_sessions');
   return getProject(db, session.project_id);
 }
 
@@ -252,7 +265,7 @@ async function api(db, request, response, path, body) {
         await recordAttempt(db, address, now + 60_000);
         return result({ error: 'That project ID or password is incorrect.' }, 401);
       }
-      const duration = 60 * 60 * 12;
+      const duration = sessionDuration;
       const token = issueCookie(request, response, 'relay_mediator', duration);
       await db.run('DELETE FROM mediator_sessions WHERE expires <= ?', now);
       await db.run('INSERT INTO mediator_sessions (token, project_id, expires) VALUES (?, ?, ?)', token, project.id, now + duration * 1000);
@@ -325,17 +338,28 @@ export default async function handleApi(request, response) {
       fail(401, 'Sign in to your developer account.');
     }
     const body = method === 'GET' ? null : await readBody(request);
-    const write = method !== 'GET';
+    const write = method !== 'GET' || path === '/api/developer/workspace' || path === '/api/mediator/session';
     const { status, data } = await withDatabase(db => {
       response.removeHeader('Set-Cookie');
+      request.renewedSessionCookie = null;
       return api(db, request, response, path, body);
     }, write);
+    if (request.renewedSessionCookie) {
+      const { name, duration } = request.renewedSessionCookie;
+      const prefix = name + '=';
+      const rawToken = (request.headers.cookie || '').split(';').map(part => part.trim())
+        .find(part => part.startsWith(prefix))?.slice(prefix.length);
+      setCookie(request, response, name, rawToken, duration);
+    }
     response.statusCode = status;
     response.end(JSON.stringify(data));
   } catch (error) {
     if (!error.status) console.error('Relay API error', error.code || error.message);
     response.removeHeader('Set-Cookie');
     response.statusCode = error.status || 500;
-    response.end(JSON.stringify({ error: error.status ? error.message : 'Something went wrong. Try again.' }));
+    response.end(JSON.stringify({
+      error: error.status ? error.message : 'Something went wrong. Try again.',
+      ...(error.status && error.code && { code: error.code }),
+    }));
   }
 }

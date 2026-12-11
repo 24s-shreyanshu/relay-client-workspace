@@ -79,7 +79,19 @@ async function api(path, method = 'GET', body) {
     ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
   const data = await response.json();
-  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
+  if (!response.ok) {
+    if (data.code === 'session_expired') {
+      project = null;
+      projects = [];
+      sharePasswords.clear();
+      resetTable();
+      if (dialog.open) dialog.close();
+      dialog.replaceChildren();
+      if (isMediator) renderSignIn(data.error);
+      else if (isDeveloper) renderDeveloperSignIn(false, data.error);
+    }
+    throw Object.assign(new Error(data.error), { status: response.status, code: data.code });
+  }
   return data;
 }
 
@@ -382,13 +394,14 @@ async function loadDeveloperWorkspace() {
   project = projects.find(item => item.id === localStorage.getItem('relay-project')) || projects[0] || null;
 }
 
-function renderDeveloperSignIn(register = false) {
+function renderDeveloperSignIn(register = false, message = '') {
   app.innerHTML = `<main class="signin">
     <div class="signin-header">${brand()}<a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
     <div class="signin-card">
       <span class="stat-icon aqua">${icon('shield', 23)}</span>
       <h1>${register ? 'Create a developer account' : 'Developer sign-in'}</h1>
       <p>${register ? 'Already have projects? Create your account in the browser you used to set them up.' : 'Sign in to manage your projects and client records.'}</p>
+      ${message ? `<p class="field-hint" role="status">${escape(message)}</p>` : ''}
       <form id="signin-form">
         <label class="field" for="developer-username">Username</label>
         <input class="input" id="developer-username" name="username" required minlength="3" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" ${register ? 'aria-describedby="username-hint"' : ''}>
@@ -414,7 +427,7 @@ function renderDeveloperSignIn(register = false) {
   });
 }
 
-function renderSignIn() {
+function renderSignIn(message = '') {
   const prefill = new URLSearchParams(location.search).get('project') || '';
   app.innerHTML = `<main class="signin">
     <div class="signin-header">${brand()}<a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
@@ -422,6 +435,7 @@ function renderSignIn() {
       <span class="stat-icon aqua">${icon('lock', 23)}</span>
       <h1>Mediator sign-in</h1>
       <p>Enter the project ID and password shared by your developer.</p>
+      ${message ? `<p class="field-hint" role="status">${escape(message)}</p>` : ''}
       <form id="signin-form">
         <label class="field" for="signin-project">Project ID</label>
         <input class="input" id="signin-project" name="code" required maxlength="32" autocomplete="username" value="${escape(prefill)}" placeholder="e.g. NS-1042">
@@ -761,14 +775,14 @@ async function boot() {
         const code = new URLSearchParams(location.search).get('project');
         if (code && code.toUpperCase() !== project.code) return renderSignIn();
       } catch (error) {
-        if (error.status === 401) return renderSignIn();
+        if (error.status === 401) return renderSignIn(error.code === 'session_expired' ? error.message : '');
         throw error;
       }
     } else {
       try {
         await loadDeveloperWorkspace();
       } catch (error) {
-        if (error.status === 401) return renderDeveloperSignIn();
+        if (error.status === 401) return renderDeveloperSignIn(false, error.code === 'session_expired' ? error.message : '');
         throw error;
       }
     }
