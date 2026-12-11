@@ -254,10 +254,10 @@ function renderRows() {
   const empty = project.rows.length
     ? '<strong>No matching records</strong><p>Try a different search or status.</p>'
     : `<strong>No client records yet</strong>${isMediator ? '' : '<p>Add a client or set up your table to get started.</p>'}`;
-  target.innerHTML = `<div class="table-scroll"><table>
+  target.innerHTML = `<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable client records"><table>
     <thead><tr>
       ${isMediator ? '' : `<th class="selection" scope="col"><input type="checkbox" id="select-all" aria-label="Select all records on this page" ${checked ? 'checked' : ''} ${visible.length ? '' : 'disabled'}></th>`}
-      ${project.columns.map(column => `<th scope="col">${escape(column.name)}</th>`).join('')}
+      ${project.columns.map((column, index) => `<th scope="col" ${index === 0 && column.type === 'text' ? 'class="name-column"' : ''}>${escape(column.name)}</th>`).join('')}
       <th scope="col" class="row-actions"><span class="visually-hidden">Actions</span></th>
     </tr></thead>
     <tbody>${template || `<tr><td colspan="${columnCount}" class="empty-table"><span class="empty-icon">${icon('table', 22)}</span>${empty}</td></tr>`}</tbody>
@@ -292,14 +292,14 @@ function rowCell(row, column, index) {
   if (column.type === 'date') {
     const date = new Date(value + 'T12:00:00');
     const formatted = Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
-    return `<td class="date-cell">${escape(formatted)}</td>`;
+    return `<td class="date-cell" title="${escape(value)}">${escape(formatted)}</td>`;
   }
   if (index === 0 && column.type === 'text') {
     const initials = value.split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
     const hue = [...value].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5;
-    return `<td class="name-cell"><div><span aria-hidden="true" class="avatar avatar-${hue}">${escape(initials)}</span><strong>${escape(value)}</strong></div></td>`;
+    return `<td class="name-cell" title="${escape(value)}"><div><span aria-hidden="true" class="avatar avatar-${hue}">${escape(initials)}</span><strong>${escape(value)}</strong></div></td>`;
   }
-  return `<td>${escape(value)}</td>`;
+  return `<td title="${escape(value)}">${escape(value)}</td>`;
 }
 
 function mediatorUrl() {
@@ -342,18 +342,58 @@ function inputPassword(label, autocomplete, minimum = 8) {
 }
 
 function renderLanding() {
-  app.innerHTML = `<main class="signin">
-    <div class="signin-header">${brand()}</div>
-    <section class="signin-card role-card" aria-labelledby="entry-title">
-      <span class="stat-icon aqua">${icon('lock', 23)}</span>
-      <h1 id="entry-title">Welcome to Relay</h1>
-      <p>Sign in to open your client workspace.</p>
-      <div class="role-links">
-        <a href="/developer" class="role-link">${icon('shield', 21)}<span><strong>Developer</strong><small>Manage projects and client records</small></span>${icon('chevronRight', 17)}</a>
-        <a href="/mediator" class="role-link">${icon('user', 21)}<span><strong>Mediator</strong><small>Open a project with your invitation</small></span>${icon('chevronRight', 17)}</a>
+  app.innerHTML = `<main class="landing" id="main-content">
+    <header class="landing-nav">
+      <a class="brand-home" href="/" aria-label="Relay home">${brand()}</a>
+      <nav aria-label="Main navigation">
+        <a class="nav-text" href="#how-it-works">How it works</a>
+        <a class="button secondary" href="/mediator">Mediator sign-in</a>
+        <a class="button primary" href="/developer">Open workspace ${icon('external', 16)}</a>
+      </nav>
+    </header>
+    <section class="landing-hero" aria-labelledby="entry-title">
+      <div class="landing-copy">
+        <p class="eyebrow">YOUR CLIENT WORK, CONNECTED</p>
+        <h1 id="entry-title">Good work.<br><span>Better connected.</span></h1>
+        <p class="landing-description">Bring your clients, projects, and mediators into one focused workspace. A clear path from the first lead to the final handoff.</p>
+        <div class="landing-actions">
+          <a href="/developer" class="button primary large-button">Enter your workspace ${icon('external', 18)}</a>
+          <a href="/mediator" class="landing-secondary">Have a project invite? ${icon('chevronRight', 15)}</a>
+        </div>
+        <p class="privacy-note">${icon('lock', 14)} Client details are available after sign-in.</p>
+      </div>
+      <div class="workflow-preview" aria-label="Illustrative project workflow">
+        <div class="preview-orbit" aria-hidden="true"></div>
+        <div class="preview-orbit orbit-second" aria-hidden="true"></div>
+        <div class="handoff-note note-developer">${icon('shield', 19)}<span>Developer<strong>Project created</strong></span>${icon('circleCheck', 17)}</div>
+        <div class="preview-panel">
+          <div class="preview-header"><span class="preview-dot"></span> Example project<span class="preview-menu" aria-hidden="true">•••</span></div>
+          <div class="preview-title"><span class="preview-folder">${icon('folder', 25)}</span><div><small>SHARED WORKSPACE</small><strong>Website launch</strong></div></div>
+          <div class="preview-task">${icon('circleCheck', 18)}<span>Project brief</span><span class="preview-task-state">Ready</span></div>
+          <div class="preview-task">${icon('users', 18)}<span>Client records</span><span class="preview-task-state">Shared</span></div>
+          <div class="preview-task">${icon('review', 18)}<span>Delivery review</span><span class="preview-task-state active-state">In progress</span></div>
+          <div class="preview-footer"><span class="mini-avatar">D</span><span class="mini-avatar second">M</span><span>Working in the same direction</span></div>
+        </div>
+        <div class="handoff-note note-mediator">${icon('user', 19)}<span>Mediator<strong>Ready to move forward</strong></span><i aria-hidden="true"></i></div>
       </div>
     </section>
+    <section class="landing-features" id="how-it-works" aria-label="How Relay works">
+      <article><span class="feature-icon">${icon('table', 21)}</span><div><h2>A table that fits your work</h2><p>Name your fields, choose their types, and keep client details organized.</p></div></article>
+      <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>Share the right access</h2><p>Invite your mediator with a project ID and password.</p></div></article>
+      <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>Keep every handoff moving</h2><p>Update records and track progress together in one place.</p></div></article>
+    </section>
+    <footer class="landing-footer"><span>Relay. Built for the work between people.</span><a href="/developer">Your workspace ${icon('external', 14)}</a></footer>
   </main>`;
+}
+
+function authStory() {
+  return `<section class="auth-story" aria-labelledby="auth-story-title">
+    <span class="eyebrow">A SHARED WAY FORWARD</span>
+    <h2 id="auth-story-title">All the details.<br><span>One shared view.</span></h2>
+    <p>Your projects and client details, ready for the next person to move them forward.</p>
+    <div class="auth-flow"><span>${icon('folder', 18)} Create a project</span><i></i><span>${icon('users', 18)} Share the details</span><i></i><span>${icon('circleCheck', 18)} Work together</span></div>
+    <div class="auth-assurance">${icon('lock', 17)}<p>Each mediator signs in to their invited project.</p></div>
+  </section>`;
 }
 
 function playLogoIntro() {
@@ -395,10 +435,10 @@ async function loadDeveloperWorkspace() {
 }
 
 function renderDeveloperSignIn(register = false, message = '') {
-  app.innerHTML = `<main class="signin">
-    <div class="signin-header">${brand()}<a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
-    <div class="signin-card">
-      <span class="stat-icon aqua">${icon('shield', 23)}</span>
+  app.innerHTML = `<main class="signin" id="main-content">
+    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
+    <div class="auth-layout">${authStory()}<div class="signin-card">
+      <span class="auth-role-label">${icon('shield', 16)} Developer workspace</span>
       <h1>${register ? 'Create a developer account' : 'Developer sign-in'}</h1>
       <p>${register ? 'Already have projects? Create your account in the browser you used to set them up.' : 'Sign in to manage your projects and client records.'}</p>
       ${message ? `<p class="field-hint" role="status">${escape(message)}</p>` : ''}
@@ -412,7 +452,7 @@ function renderDeveloperSignIn(register = false, message = '') {
         <button class="button primary signin-submit" type="submit">${register ? 'Create account' : 'Sign in'} ${icon('chevronRight', 17)}</button>
       </form>
       <button class="button secondary signin-submit" type="button" data-action="${register ? 'developer-login' : 'developer-register'}">${register ? 'Back to sign-in' : 'Create a developer account'}</button>
-    </div>
+    </div></div>
   </main>`;
   const form = document.querySelector('#signin-form');
   form.addEventListener('submit', async event => {
@@ -429,10 +469,10 @@ function renderDeveloperSignIn(register = false, message = '') {
 
 function renderSignIn(message = '') {
   const prefill = new URLSearchParams(location.search).get('project') || '';
-  app.innerHTML = `<main class="signin">
-    <div class="signin-header">${brand()}<a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
-    <div class="signin-card">
-      <span class="stat-icon aqua">${icon('lock', 23)}</span>
+  app.innerHTML = `<main class="signin" id="main-content">
+    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
+    <div class="auth-layout">${authStory()}<div class="signin-card">
+      <span class="auth-role-label">${icon('lock', 16)} Invited collaborators</span>
       <h1>Mediator sign-in</h1>
       <p>Enter the project ID and password shared by your developer.</p>
       ${message ? `<p class="field-hint" role="status">${escape(message)}</p>` : ''}
@@ -443,7 +483,7 @@ function renderSignIn(message = '') {
         <p class="form-error" role="alert" hidden></p>
         <button class="button primary signin-submit" type="submit">Sign in ${icon('chevronRight', 17)}</button>
       </form>
-    </div>
+    </div></div>
   </main>`;
   const form = document.querySelector('#signin-form');
   form.addEventListener('submit', async event => {
@@ -664,6 +704,8 @@ async function copy(text, message) {
 
 function setNavigation(open) {
   document.querySelector('.shell')?.classList.toggle('nav-open', open);
+  const workspace = document.querySelector('.main-area');
+  if (workspace) workspace.inert = open;
   document.querySelector('.nav-toggle')?.setAttribute('aria-expanded', String(open));
   const scrim = document.querySelector('.nav-scrim');
   if (scrim) scrim.hidden = !open;
