@@ -7,6 +7,8 @@ const statuses = ['New', 'In progress', 'Awaiting review', 'Completed'];
 const types = { text: 'Text', email: 'Email', phone: 'Phone', date: 'Date', status: 'Status' };
 const perPage = 5;
 const iconPaths = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon: '<path d="M20.5 13.2A8.5 8.5 0 0 1 10.8 3.5 8.5 8.5 0 1 0 20.5 13.2Z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   grid: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.2"/>',
   table: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5v10"/>',
@@ -57,6 +59,14 @@ function escape(value = '') {
 
 function brand() {
   return '<span class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span>Relay<span class="brand-period">.</span></span></span>';
+}
+
+function themeSwitch() {
+  const active = document.documentElement.dataset.theme || 'day';
+  return `<div class="theme-switch" role="group" aria-label="Color theme">
+    <button type="button" data-theme-choice="day" aria-pressed="${active === 'day'}">${icon('sun', 13)} Day</button>
+    <button type="button" data-theme-choice="dark" aria-pressed="${active === 'dark'}">${icon('moon', 13)} Dark</button>
+  </div>`;
 }
 
 function notify(message) {
@@ -151,26 +161,12 @@ function topbar() {
       <span class="breadcrumb-chevron">${icon('chevronRight', 14)}</span>
       <strong>${navigation.find(([key]) => key === section)[2]}</strong>
     </div>
-    <button class="button secondary top-action" data-action="sign-out">${icon('logout', 16)} Sign out</button>
+    <div class="topbar-actions">${themeSwitch()}<button class="button secondary top-action" data-action="sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div>
   </header>`;
-}
-
-function art() {
-  return `<div class="hero-art" aria-hidden="true">
-    <div class="art-glow"></div>
-    <div class="art-orbit orbit-a"></div><div class="art-orbit orbit-b"></div><div class="art-orbit orbit-c"></div>
-    <div class="art-tile tile-back"></div><div class="art-tile tile-middle"></div>
-    <div class="art-tile tile-front">
-      <div class="art-tile-head"><i></i><i></i><i></i></div>
-      <div class="art-tile-body"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-    </div>
-    <span class="art-spark spark-a"></span><span class="art-spark spark-b"></span><span class="art-spark spark-c"></span>
-  </div>`;
 }
 
 function hero() {
   return `<section class="hero">
-    ${art()}
     <div class="hero-content">
       <p class="hero-id"><i></i> PROJECT ${escape(project.code)}</p>
       <h1>${escape(project.name)}</h1>
@@ -346,6 +342,7 @@ function renderLanding() {
     <header class="landing-nav">
       <a class="brand-home" href="/" aria-label="Relay home">${brand()}</a>
       <nav aria-label="Main navigation">
+        ${themeSwitch()}
         <a class="nav-text" href="#how-it-works">How it works</a>
         <a class="button secondary" href="/mediator">Mediator sign-in</a>
         <a class="button primary" href="/developer">Open workspace ${icon('external', 16)}</a>
@@ -353,34 +350,37 @@ function renderLanding() {
     </header>
     <section class="landing-hero" aria-labelledby="entry-title">
       <div class="landing-copy">
-        <p class="eyebrow">YOUR CLIENT WORK, CONNECTED</p>
-        <h1 id="entry-title">Good work.<br><span>Better connected.</span></h1>
-        <p class="landing-description">Bring your clients, projects, and mediators into one focused workspace. A clear path from the first lead to the final handoff.</p>
+        <p class="eyebrow">THE CLIENT WORKSPACE</p>
+        <h1 id="entry-title">CLIENT WORK.<br><span>CLEAR DIRECTION.</span></h1>
+        <p class="landing-description">One place to organize your leads, shape your project, and keep every handoff moving.</p>
         <div class="landing-actions">
-          <a href="/developer" class="button primary large-button">Enter your workspace ${icon('external', 18)}</a>
+          <a href="/developer" class="button primary large-button">Developer workspace ${icon('external', 18)}</a>
           <a href="/mediator" class="landing-secondary">Mediator sign-in ${icon('chevronRight', 15)}</a>
         </div>
         <p class="privacy-note">${icon('lock', 14)} Client details are available after sign-in.</p>
       </div>
-      <div class="workflow-preview" aria-label="Illustrative project workflow">
-        <div class="preview-orbit" aria-hidden="true"></div>
-        <div class="preview-orbit orbit-second" aria-hidden="true"></div>
-        <div class="handoff-note note-developer">${icon('shield', 19)}<span>Developer<strong>Project created</strong></span>${icon('circleCheck', 17)}</div>
-        <div class="preview-panel">
-          <div class="preview-header"><span class="preview-dot"></span> Example project<span class="preview-menu" aria-hidden="true">•••</span></div>
-          <div class="preview-title"><span class="preview-folder">${icon('folder', 25)}</span><div><small>SHARED WORKSPACE</small><strong>Website launch</strong></div></div>
-          <div class="preview-task">${icon('circleCheck', 18)}<span>Project brief</span><span class="preview-task-state">Ready</span></div>
-          <div class="preview-task">${icon('users', 18)}<span>Client records</span><span class="preview-task-state">Shared</span></div>
-          <div class="preview-task">${icon('review', 18)}<span>Delivery review</span><span class="preview-task-state active-state">In progress</span></div>
-          <div class="preview-footer"><span class="mini-avatar">D</span><span class="mini-avatar second">M</span><span>Working in the same direction</span></div>
+      <div class="workstation" aria-label="Example of a shared Relay project">
+        <div class="station-toolbar"><span class="station-lights" aria-hidden="true"><i></i><i></i><i></i></span><span>EXAMPLE WORKSPACE</span><span class="station-lock">${icon('lock', 12)} Project access</span></div>
+        <div class="station-body">
+          <div class="station-sidebar" aria-hidden="true">${icon('folder', 17)}${icon('table', 17)}${icon('users', 17)}${icon('lock', 17)}</div>
+          <div class="station-content">
+            <div class="station-project"><div><span class="station-label">PROJECT / WEBSITE LAUNCH</span><h2>The work, in view.</h2></div><span class="station-status">In progress</span></div>
+            <div class="station-table">
+              <div class="station-row station-table-head"><span>RECORD</span><span>STATUS</span><span>ACCESS</span></div>
+              <div class="station-row"><span>Project brief</span><span class="station-complete">Ready</span><span>Shared</span></div>
+              <div class="station-row"><span>Client details</span><span class="station-complete">Ready</span><span>Shared</span></div>
+              <div class="station-row"><span>Delivery review</span><span class="station-pending">In progress</span><span>Shared</span></div>
+            </div>
+            <div class="station-handoff"><div>${icon('shield', 16)}<span>Developer</span></div><span class="handoff-connection" aria-hidden="true"><i></i></span><div>${icon('user', 16)}<span>Mediator</span></div></div>
+            <div class="station-bottom">${icon('circleCheck', 13)} One project. Shared progress.</div>
+          </div>
         </div>
-        <div class="handoff-note note-mediator">${icon('user', 19)}<span>Mediator<strong>Ready to move forward</strong></span><i aria-hidden="true"></i></div>
       </div>
     </section>
     <section class="landing-features" id="how-it-works" aria-label="How Relay works">
-      <article><span class="feature-icon">${icon('table', 21)}</span><div><h2>A table that fits your work</h2><p>Name your fields, choose their types, and keep client details organized.</p></div></article>
-      <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>Share the right access</h2><p>Invite your mediator with a project ID and password.</p></div></article>
-      <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>Keep every handoff moving</h2><p>Update records and track progress together in one place.</p></div></article>
+      <article><span class="feature-icon">${icon('table', 21)}</span><div><h2>STRUCTURE YOUR DATA</h2><p>Name your fields, choose their types, and keep client details organized.</p></div></article>
+      <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>CONTROL PROJECT ACCESS</h2><p>Invite your mediator with a project ID and password.</p></div></article>
+      <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>TRACK THE NEXT STEP</h2><p>Update records and track progress together in one place.</p></div></article>
     </section>
     <footer class="landing-footer"><span>Relay. Built for the work between people.</span><a href="/developer">Your workspace ${icon('external', 14)}</a></footer>
   </main>`;
@@ -389,7 +389,7 @@ function renderLanding() {
 function authStory() {
   return `<section class="auth-story" aria-labelledby="auth-story-title">
     <span class="eyebrow">A SHARED WAY FORWARD</span>
-    <h2 id="auth-story-title">All the details.<br><span>One shared view.</span></h2>
+    <h2 id="auth-story-title">EVERY DETAIL.<br><span>A SHARED VIEW.</span></h2>
     <p>Your projects and client details, ready for the next person to move them forward.</p>
     <div class="auth-flow"><span>${icon('folder', 18)} Create a project</span><i></i><span>${icon('users', 18)} Share the details</span><i></i><span>${icon('circleCheck', 18)} Work together</span></div>
     <div class="auth-assurance">${icon('lock', 17)}<p>Each mediator signs in to their invited project.</p></div>
@@ -436,7 +436,7 @@ async function loadDeveloperWorkspace() {
 
 function renderDeveloperSignIn(register = false, message = '') {
   app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
+    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
     <div class="auth-layout">${authStory()}<div class="signin-card">
       <span class="auth-role-label">${icon('shield', 16)} Developer workspace</span>
       <h1>${register ? 'Create a developer account' : 'Developer sign-in'}</h1>
@@ -470,7 +470,7 @@ function renderDeveloperSignIn(register = false, message = '') {
 function renderSignIn(message = '') {
   const prefill = new URLSearchParams(location.search).get('project') || '';
   app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><a class="button secondary" href="/">${icon('arrowLeft', 16)} Home</a></div>
+    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
     <div class="auth-layout">${authStory()}<div class="signin-card">
       <span class="auth-role-label">${icon('lock', 16)} Invited collaborators</span>
       <h1>Mediator sign-in</h1>

@@ -7,6 +7,8 @@ const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/developer', ['index.html', 'text/html; charset=utf-8']],
   ['/mediator', ['index.html', 'text/html; charset=utf-8']],
+  ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
+  ['/heading.woff2', ['heading.woff2', 'font/woff2']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/dm-sans.woff2', ['dm-sans.woff2', 'font/woff2']],

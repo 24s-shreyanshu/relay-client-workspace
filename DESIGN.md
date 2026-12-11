@@ -1,52 +1,57 @@
 ---
-name: Relay Atmospheric Workspace
-colors:
-  surface: "#0b1326"
-  surface-container: "#131d31"
-  surface-raised: "#1b2940"
-  on-surface: "#eef4fa"
-  on-surface-variant: "#a3b2c7"
-  primary: "#a2efdb"
-  on-primary: "#122c2a"
+name: Relay Structured Workspace
+themes:
+  day:
+    canvas: "#eceef0"
+    surface: "#f6f7f8"
+    ink: "#202327"
+    accent: "#6056b8"
+    primary: "#25282d"
+  dark:
+    canvas: "#101112"
+    surface: "#191b1e"
+    ink: "#eeeef0"
+    accent: "#e8b44d"
+    primary: "#e8b44d"
 typography:
-  display:
-    fontFamily: DM Sans
-    fontSize: 79px
-    fontWeight: "650"
-    lineHeight: "1.055"
-  body:
-    fontFamily: DM Sans
-    fontSize: 14px
-    lineHeight: "1.7"
+  heading: Barlow Semi Condensed
+  body: DM Sans
+  labels: system monospace
 rounded:
-  card: 16px
-  control: 9px
+  card: 4px
+  control: 3px
 spacing:
   unit: 8px
   workspace-padding: 32px
   card-gap: 14px
 motion:
-  interaction: 160ms
-  content: 320ms
+  interaction: 150ms
+  content: 300ms
   easing: cubic-bezier(.2,.8,.2,1)
 ---
 
-## Design reference
+## Direction
 
-Adapted from the Atmospheric Glass example and design-system format in the user-provided design.md-main.zip. The example's navy canvas, translucent surfaces, softly defined edges, spacing rhythm, and semantic tokens guide the implementation. Relay's existing DM Sans family and mint identity carry through the new design.
+Use the user's gray and charcoal references as the palette and layout direction. Fine grid lines, defined borders, condensed headings, and compact labels give Relay a practical technical character. Orange, violet, and amber mark individual details. The token-based design-system format comes from the user-provided design.md-main.zip.
+
+## Themes
+
+Expose Day and Dark as explicit choices on the homepage, sign-in pages, and workspace. Follow the device preference until a user chooses. Save that choice in local storage and synchronize it between tabs. Set the theme before styles load to avoid a flash. Both themes use semantic tokens for surfaces, forms, borders, text, status, and actions.
+
+Day pairs cool gray surfaces with dark ink, violet highlights, and orange details. Dark pairs charcoal surfaces with light text and amber actions. The illustrative workstation remains charcoal in both modes. Brand artwork uses amber with a small violet accent.
 
 ## Public entry
 
-Use a spacious editorial headline and an illustrative project panel to explain collaboration. Label the example project clearly. Give developers a primary route into the workspace and mediators an adjacent invitation route. The homepage loads public presentation content only.
+Lead with a concise heading and direct developer and mediator entry points. A framed illustrative workstation shows a project handoff. Label it as an example and show generic project tasks. Load public presentation content only before sign-in.
 
 ## Workspace
 
-The sidebar provides stable project navigation. A modest project summary leads into readable client data. Forms and table controls use solid dark backgrounds to preserve contrast. Table names and actions stay in view while wide records scroll. Client values receive hover titles and remain available through the record editor.
+Keep project navigation stable and the client table prominent. Use readable solid surfaces, clear input borders, and understated status colors. Keep client names and record actions visible while wide tables scroll inside their container. Preserve all account, project, access, and field-type behavior.
 
 ## Motion
 
-Give navigation, buttons, and dialogs short eased transitions. The public example panel has a slow, shallow float. Support operating-system reduced-motion preferences by removing animations and transitions. The existing logo film retains its skip control and once-per-tab behavior.
+Use short content entrances and interaction transitions. A small signal travels along the example handoff connection. The amber logo film plays once per tab and includes a skip control. Respect reduced-motion preferences throughout.
 
 ## Responsive behavior
 
-The public hero stacks on narrower screens. The authentication story gives way to a focused form on mobile. Workspace navigation becomes a drawer. Four summary metrics become a two-column grid. Wide client tables scroll within their own container.
+Stack the public hero and feature panels on small screens. Keep the theme switch available on every screen. Focus mobile authentication on the form. Convert workspace navigation into a drawer, show summary metrics in two columns, and keep table scrolling local to its container.
