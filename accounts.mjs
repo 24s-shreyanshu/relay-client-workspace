@@ -24,7 +24,7 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
       return result({ error: error.status === 503 ? error.message : 'Your sign-in could not be verified. Please sign in again.' }, error.status === 503 ? 503 : 401);
     }
     const existing = await db.get('SELECT owner FROM account_identities WHERE subject = ?', identity.subject);
-    if (linkOwner && existing && existing.owner !== linkOwner) return result({ error: 'This sign-in already belongs to another Relay account. Sign in to that account to view its workspaces.' }, 409);
+    if (linkOwner && existing && existing.owner !== linkOwner) return result({ error: 'This sign-in already belongs to another ScopeGivi account. Sign in to that account to view its workspaces.' }, 409);
     let owner = existing?.owner || linkOwner;
     if (!owner) {
       owner = randomUUID();

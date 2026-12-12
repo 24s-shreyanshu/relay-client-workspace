@@ -387,7 +387,7 @@ export default async function handleApi(request, response) {
     const path = rewrittenPath ? '/api/' + rewrittenPath : url.pathname;
     const { method } = request;
     if (!['GET', 'POST', 'PATCH', 'PUT'].includes(method)) fail(405, 'This action is unavailable.');
-    if (method !== 'GET' && request.headers['sec-fetch-site'] === 'cross-site') fail(403, 'Open Relay to make this change.');
+    if (method !== 'GET' && request.headers['sec-fetch-site'] === 'cross-site') fail(403, 'Open ScopeGivi to make this change.');
     if (method === 'GET' && path === '/api/developer/workspace' && !readCookie(request, developerCookie)) {
       fail(401, 'Sign in to your developer account.');
     }
@@ -412,7 +412,7 @@ export default async function handleApi(request, response) {
     response.statusCode = status;
     response.end(JSON.stringify(data));
   } catch (error) {
-    if (!error.status) console.error('Relay API error', error.code || error.message);
+    if (!error.status) console.error('ScopeGivi API error', error.code || error.message);
     response.removeHeader('Set-Cookie');
     response.statusCode = error.status || 500;
     response.end(JSON.stringify({

@@ -24,7 +24,7 @@ test('account workspace history, isolation, mediator permissions, migration and 
   const socket = createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');const port=socket.address().port;await new Promise(resolve=>socket.close(resolve));
   const server = spawn(process.execPath, ['server.mjs'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT: String(port), RELAY_DATA_DIR: dir, DATABASE_URL: '', POSTGRES_URL: '', BLOB_READ_WRITE_TOKEN: '', BLOB_STORE_ID: '', VERCEL: '', FIREBASE_API_KEY: '', FIREBASE_PROJECT_ID: '', FIREBASE_AUTH_DOMAIN: '', FIREBASE_APP_ID: '' }, stdio: ['ignore','pipe','pipe'] });
   try {
-    await new Promise((resolve,reject)=>{server.stdout.on('data',d=>{if(d.toString().includes('Relay is ready'))resolve()});server.once('error',reject);server.once('exit',()=>reject(new Error('Server exited')))});
+    await new Promise((resolve,reject)=>{server.stdout.on('data',d=>{if(d.toString().includes('ScopeGivi is ready'))resolve()});server.once('error',reject);server.once('exit',()=>reject(new Error('Server exited')))});
     const base='http://127.0.0.1:'+port;
     const alice=client(base), bob=client(base), eve=client(base), guest=client(base);
     const password='test-password-'+crypto.randomUUID();

@@ -40,7 +40,7 @@ export async function sendPhoneCode(phone, container) {
 export function identityError(error) {
   const messages = {
     'auth/popup-closed-by-user': 'Google sign-in was closed. You can try again.',
-    'auth/popup-blocked': 'Allow pop-ups for Relay and try again.',
+    'auth/popup-blocked': 'Allow pop-ups for ScopeGivi and try again.',
     'auth/cancelled-popup-request': 'Another sign-in is already open.',
     'auth/invalid-phone-number': 'Enter a valid phone number with its country code.',
     'auth/invalid-verification-code': 'That code is incorrect. Check the SMS and try again.',

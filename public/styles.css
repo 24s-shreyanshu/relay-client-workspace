@@ -91,12 +91,11 @@ h1, h2, p { margin: 0; }
 .skip-link:focus { transform: none; }
 .loading { padding: 28px; color: var(--muted); }
 .brand-home { text-decoration: none; display: inline-flex; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 27px; font-weight: 750; line-height: 1; letter-spacing: -1.4px; color: var(--ink); }
-.brand-period { color: var(--accent); }
-.brand-mark { position: relative; display: block; width: 31px; height: 34px; border: 1px solid #b39043; border-radius: 3px; background: #e8bb58; box-shadow: 3px 3px 0 #6f66b14a; }
-.brand-mark i { position: absolute; border: 1.7px solid #2d2922; width: 12px; height: 12px; transform: rotate(-36deg) skew(6deg,6deg); border-radius: 1px; }
-.brand-mark i:first-child { left: 5px; top: 13px; }
-.brand-mark i:last-child { left: 13px; top: 8px; background: #e8bb58; }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-size: 24px; font-weight: 750; line-height: 1; letter-spacing: -.85px; color: var(--ink); white-space: nowrap; }
+.brand-wordmark { display: inline-block; }
+.brand-accent { color: var(--accent); }
+.brand-mark { flex: 0 0 auto; display: block; width: 33px; height: 33px; border: 1px solid #b39043; border-radius: 3px; background: #e8bb58; box-shadow: 3px 3px 0 #6f66b14a; }
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -442,7 +441,7 @@ body:has(.logo-intro[open]) { overflow: hidden; }
 @media(max-width:570px) {
   .landing { padding-inline: 20px; }
   .landing-nav { min-height: 76px; }
-  .landing-nav .brand { font-size: 26px; }
+  .landing-nav .brand { font-size: 22px; }
   .landing-hero::before { inset-inline: -12px; }
   .theme-switch button { min-width: 49px; min-height: 29px; padding-inline: 5px; font-size: 10px; }
   .landing-hero { padding-top: 33px; }
@@ -464,7 +463,7 @@ body:has(.logo-intro[open]) { overflow: hidden; }
   .landing-footer { flex-direction: column; gap: 14px; }
   .signin { padding: 20px 16px; background-size: 64px 64px; }
   .signin-header { gap: 9px; padding-bottom: 20px; }
-  .signin-header .brand { font-size: 24px; gap: 7px; }
+  .signin-header .brand { font-size: 21px; gap: 7px; }
   .header-actions { gap: 8px; }
   .home-link { width: 34px; height: 35px; min-height: 35px; padding: 0; }
   .home-link span { display: none; }
@@ -588,3 +587,8 @@ body:has(.logo-intro[open]) { overflow: hidden; }
 .hub-account p.identity-feedback { margin-top: 12px; padding: 11px 12px; border: 1px solid var(--positive); border-radius: 3px; color: var(--positive); background: var(--positive-wash); font-size: 11px; line-height: 1.65; }
 .hub-account .identity-feedback[data-state="pending"] { border-color: var(--line); color: var(--slate); background: var(--surface); }
 .hub-account .identity-feedback[data-state="error"] { border-color: var(--error); color: var(--error); background: var(--error-wash); }
+
+@media(max-width:600px) {
+  .hub-header .brand { font-size: 21px; gap: 7px; }
+  .brand-mark { width: 29px; height: 29px; }
+}

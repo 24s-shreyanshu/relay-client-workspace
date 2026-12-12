@@ -63,7 +63,7 @@ function escape(value = '') {
 }
 
 function brand() {
-  return '<span class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span>Relay<span class="brand-period">.</span></span></span>';
+  return '<span class="brand"><svg class="brand-mark" width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M29 17H19L13 23V27L19 32H24L30 37V41L24 47H13M51 19H42L36 25V39L42 45H52V33H45" stroke="#242524" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="round"/></svg><span class="brand-wordmark">Scope<span class="brand-accent">Givi</span></span></span>';
 }
 
 function themeSwitch() {
@@ -347,7 +347,7 @@ function inputPassword(label, autocomplete, minimum = 8) {
 function renderLanding() {
   app.innerHTML = `<main class="landing" id="main-content">
     <header class="landing-nav">
-      <a class="brand-home" href="/" aria-label="Relay home">${brand()}</a>
+      <a class="brand-home" href="/" aria-label="ScopeGivi home">${brand()}</a>
       <nav aria-label="Main navigation">
         ${themeSwitch()}
         <a class="nav-text" href="#how-it-works">How it works</a>
@@ -366,7 +366,7 @@ function renderLanding() {
         </div>
         <p class="privacy-note">${icon('lock', 14)} Client details are available after sign-in.</p>
       </div>
-      <div class="workstation" aria-label="Example of a shared Relay project">
+      <div class="workstation" aria-label="Example of a shared ScopeGivi project">
         <div class="station-toolbar"><span class="station-lights" aria-hidden="true"><i></i><i></i><i></i></span><span>EXAMPLE WORKSPACE</span><span class="station-lock">${icon('lock', 12)} Project access</span></div>
         <div class="station-body">
           <div class="station-sidebar" aria-hidden="true">${icon('folder', 17)}${icon('table', 17)}${icon('users', 17)}${icon('lock', 17)}</div>
@@ -384,12 +384,12 @@ function renderLanding() {
         </div>
       </div>
     </section>
-    <section class="landing-features" id="how-it-works" aria-label="How Relay works">
+    <section class="landing-features" id="how-it-works" aria-label="How ScopeGivi works">
       <article><span class="feature-icon">${icon('table', 21)}</span><div><h2>STRUCTURE YOUR DATA</h2><p>Name your fields, choose their types, and keep client details organized.</p></div></article>
       <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>CONTROL PROJECT ACCESS</h2><p>Invite your mediator with a project ID and password.</p></div></article>
       <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>TRACK THE NEXT STEP</h2><p>Update records and track progress together in one place.</p></div></article>
     </section>
-    <footer class="landing-footer"><span>Relay. Built for the work between people.</span><a href="/developer">Your workspace ${icon('external', 14)}</a></footer>
+    <footer class="landing-footer"><span>ScopeGivi. Built for the work between people.</span><a href="/developer">Your workspace ${icon('external', 14)}</a></footer>
   </main>`;
 }
 
@@ -406,17 +406,17 @@ function authStory() {
 function playLogoIntro() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.HTMLDialogElement?.prototype.showModal) return;
   try {
-    if (sessionStorage.getItem('relay-intro-seen')) return;
-    sessionStorage.setItem('relay-intro-seen', '1');
+    if (sessionStorage.getItem('scopegivi-intro-v1-seen')) return;
+    sessionStorage.setItem('scopegivi-intro-v1-seen', '1');
   } catch {
     // The introduction can still play if the browser disables session storage.
   }
 
   const intro = document.createElement('dialog');
   intro.className = 'logo-intro';
-  intro.setAttribute('aria-label', 'Relay logo introduction');
+  intro.setAttribute('aria-label', 'ScopeGivi logo introduction');
   intro.innerHTML = `
-    <video src="/relay-intro.mp4" muted playsinline aria-hidden="true"></video>
+    <video src="/scopegivi-intro.mp4" muted playsinline aria-hidden="true"></video>
     <button class="button intro-skip" type="button" autofocus>Skip intro ${icon('chevronRight', 15)}</button>
   `;
   const video = intro.querySelector('video');
@@ -445,7 +445,7 @@ async function loadDeveloperWorkspace() {
 
 function renderDeveloperSignIn(register = false, message = '') {
   app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
+    <div class="signin-header"><a href="/" class="brand-home" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
     <div class="auth-layout">${authStory()}<div class="signin-card">
       <span class="auth-role-label">${icon('shield', 16)} Developer workspace</span>
       <h1>${register ? 'Create a developer account' : 'Developer sign-in'}</h1>
@@ -478,7 +478,7 @@ function renderDeveloperSignIn(register = false, message = '') {
 function renderSignIn(message = '') {
   const prefill = new URLSearchParams(location.search).get('project') || '';
   app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
+    <div class="signin-header"><a href="/" class="brand-home" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
     <div class="auth-layout">${authStory()}<div class="signin-card">
       <span class="auth-role-label">${icon('lock', 16)} Invited collaborators</span>
       <h1>Mediator sign-in</h1>
@@ -521,7 +521,7 @@ function googleMark() {
   return `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6C44.4 38.03 46.98 31.92 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.8 23.8 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>`;
 }
 
-function identityButtons(link = false, divider = 'or use your Relay account', identities = []) {
+function identityButtons(link = false, divider = 'or use your ScopeGivi account', identities = []) {
   if (!identityEnabled) return '';
   const hasGoogle = link && identities.some(item => item.provider === 'google.com');
   const hasPhone = link && identities.some(item => item.provider === 'phone');
@@ -554,7 +554,7 @@ async function finishIdentityConnection(provider) {
   const account = await renderAccountWorkspaces();
   const label = provider === 'phone' ? 'Phone' : 'Google';
   if (account.identities.some(item => item.provider === provider)) {
-    identityFeedback(`${label} connected successfully. You can use it to sign in to this Relay account.`);
+    identityFeedback(`${label} connected successfully. You can use it to sign in to this ScopeGivi account.`);
   } else {
     identityFeedback(`${label} sign-in completed, but the connection could not be confirmed. Please try connecting again.`, 'error');
   }
@@ -621,10 +621,10 @@ function phoneLogin(mode = 'login') {
 
 function renderAccountLogin(register = false, message = '') {
   app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="Relay home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
+    <div class="signin-header"><a href="/" class="brand-home" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
     <div class="auth-layout">${authStory()}<div class="signin-card">
-      <span class="auth-role-label">${icon('users', 16)} Your Relay account</span>
-      <h1>${register ? 'Create your Relay account' : 'Sign in to Relay'}</h1>
+      <span class="auth-role-label">${icon('users', 16)} Your ScopeGivi account</span>
+      <h1>${register ? 'Create your ScopeGivi account' : 'Sign in to ScopeGivi'}</h1>
       <p>See the workspaces you created and joined, together in one place.</p>
       ${message ? `<p class="field-hint" role="status">${escape(message)}</p>` : ''}
       ${identityButtons()}
@@ -637,7 +637,7 @@ function renderAccountLogin(register = false, message = '') {
         <p class="form-error" role="alert" hidden></p>
         <button class="button primary signin-submit" type="submit">${register ? 'Create account' : 'Sign in'} ${icon('chevronRight', 17)}</button>
       </form>
-      <button class="button secondary signin-submit" type="button" data-action="${register ? 'account-login' : 'account-register'}">${register ? 'Back to sign-in' : 'Create a Relay account'}</button>
+      <button class="button secondary signin-submit" type="button" data-action="${register ? 'account-login' : 'account-register'}">${register ? 'Back to sign-in' : 'Create a ScopeGivi account'}</button>
       <p class="account-access-note">Already have a developer account? Use the same username and password first, then connect a new sign-in method inside your account. Have a project invitation? <a href="/mediator">Open your project</a>.</p>
     </div></div>
   </main>`;
@@ -655,11 +655,11 @@ async function renderAccountWorkspaces() {
   const [account, data] = await Promise.all([api('account/session'), api('account/workspaces')]);
   const name = account.identities.find(identity => identity.display_name)?.display_name || account.identities.find(identity => identity.email)?.email || account.identities.find(identity => identity.phone)?.phone || account.username;
   app.innerHTML = `<main class="workspace-hub" id="main-content">
-    <header class="hub-header"><a class="brand-home" href="/" aria-label="Relay home">${brand()}</a><div class="header-actions">${themeSwitch()}<button class="button secondary top-action" data-action="account-sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div></header>
-    <section class="hub-intro"><div><p class="eyebrow">YOUR RELAY ACCOUNT</p><h1>All your workspaces.</h1><p class="hub-greeting">Signed in as ${escape(name)}. Pick up where you left off.</p></div><div class="hub-actions"><button class="button secondary" data-action="join-workspace">${icon('link', 17)} Join workspace</button><a class="button primary" href="/developer?create=1">${icon('plus', 17)} New workspace</a></div></section>
+    <header class="hub-header"><a class="brand-home" href="/" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<button class="button secondary top-action" data-action="account-sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div></header>
+    <section class="hub-intro"><div><p class="eyebrow">YOUR SCOPEGIVI ACCOUNT</p><h1>All your workspaces.</h1><p class="hub-greeting">Signed in as ${escape(name)}. Pick up where you left off.</p></div><div class="hub-actions"><button class="button secondary" data-action="join-workspace">${icon('link', 17)} Join workspace</button><a class="button primary" href="/developer?create=1">${icon('plus', 17)} New workspace</a></div></section>
     <div class="hub-filterbar"><div class="hub-filters" role="group" aria-label="Filter workspaces"><button data-hub-filter="all" aria-pressed="true">All <span>${data.workspaces.length}</span></button><button data-hub-filter="developer" aria-pressed="false">Created <span>${data.workspaces.filter(item => item.role === 'developer').length}</span></button><button data-hub-filter="mediator" aria-pressed="false">Joined <span>${data.workspaces.filter(item => item.role === 'mediator').length}</span></button></div><label class="search hub-search">${icon('search', 16)}<input type="search" id="workspace-search" placeholder="Search workspaces" aria-label="Search workspaces"></label></div>
     <section id="workspace-cards" class="workspace-cards" aria-label="Your workspaces"></section><p class="hub-count" id="hub-count" aria-live="polite"></p>
-    <section class="hub-account"><div><p class="eyebrow">SIGN-IN & ACCESS</p><h2>Your work stays with your account.</h2><p>Join a workspace once with its project ID and password. It will appear here whenever you sign in, while you have access.</p></div><div class="hub-account-methods">${connectedMethods(account.identities)}${identityButtons(true, '', account.identities)}<p id="identity-feedback" class="identity-feedback" role="status" hidden></p>${identityEnabled || account.identities.length ? `<p class="field-hint">${account.identities.length ? 'Your connected sign-in methods are saved to this Relay account.' : 'Connect a sign-in method to keep the same workspaces when you use Google or your phone.'}</p>` : ''}</div></section>
+    <section class="hub-account"><div><p class="eyebrow">SIGN-IN & ACCESS</p><h2>Your work stays with your account.</h2><p>Join a workspace once with its project ID and password. It will appear here whenever you sign in, while you have access.</p></div><div class="hub-account-methods">${connectedMethods(account.identities)}${identityButtons(true, '', account.identities)}<p id="identity-feedback" class="identity-feedback" role="status" hidden></p>${identityEnabled || account.identities.length ? `<p class="field-hint">${account.identities.length ? 'Your connected sign-in methods are saved to this ScopeGivi account.' : 'Connect a sign-in method to keep the same workspaces when you use Google or your phone.'}</p>` : ''}</div></section>
   </main>`;
   let filter = 'all';
   const paint = () => {

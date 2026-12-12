@@ -1,5 +1,5 @@
 ---
-name: Relay Structured Workspace
+name: ScopeGivi Structured Workspace
 themes:
   day:
     canvas: "#eceef0"
@@ -32,7 +32,7 @@ motion:
 
 ## Direction
 
-Use the user's gray and charcoal references as the palette and layout direction. Fine grid lines, defined borders, condensed headings, and compact labels give Relay a practical technical character. Orange, violet, and amber mark individual details. The token-based design-system format comes from the user-provided design.md-main.zip.
+Use the user's gray and charcoal references as the palette and layout direction. Fine grid lines, defined borders, condensed headings, and compact labels give ScopeGivi a practical technical character. Orange, violet, and amber mark individual details. The token-based design-system format comes from the user-provided design.md-main.zip.
 
 ## Themes
 
@@ -50,7 +50,7 @@ Keep project navigation stable and the client table prominent. Use readable soli
 
 ## Motion
 
-Use short content entrances and interaction transitions. A small signal travels along the example handoff connection. The amber logo film plays once per tab and includes a skip control. Respect reduced-motion preferences throughout.
+Use short content entrances and interaction transitions. A small signal travels along the example handoff connection. The 2.9-second ScopeGivi logo film draws the SG monogram, resolves an amber badge, and reveals the wordmark. It plays once per tab and includes a skip control. Respect reduced-motion preferences throughout.
 
 ## Responsive behavior
 
