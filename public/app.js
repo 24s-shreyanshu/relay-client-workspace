@@ -517,23 +517,71 @@ async function loadIdentityOptions() {
   } catch { identityEnabled = false; }
 }
 
-function identityButtons(link = false, divider = 'or use your Relay account') {
+function googleMark() {
+  return `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6C44.4 38.03 46.98 31.92 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.8 23.8 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>`;
+}
+
+function identityButtons(link = false, divider = 'or use your Relay account', identities = []) {
   if (!identityEnabled) return '';
-  return `<div class="identity-options" aria-label="${link ? 'Connect a sign-in method' : 'Sign-in options'}">
-    <button class="button secondary identity-google" type="button" data-action="identity-google" data-mode="${link ? 'link' : 'login'}"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6C44.4 38.03 46.98 31.92 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.8 23.8 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg> ${link ? 'Connect Google' : 'Continue with Google'}</button>
-    ${phoneIdentityEnabled ? `<button class="button secondary" type="button" data-action="identity-phone" data-mode="${link ? 'link' : 'login'}">${icon('phone', 17)} ${link ? 'Connect phone' : 'Continue with phone'}</button>` : ''}
-  </div>${link ? '' : '<div class="auth-divider"><span>' + escape(divider) + '</span></div>'}`;
+  const hasGoogle = link && identities.some(item => item.provider === 'google.com');
+  const hasPhone = link && identities.some(item => item.provider === 'phone');
+  const google = hasGoogle ? '' : `<button class="button secondary identity-google" type="button" data-action="identity-google" data-mode="${link ? 'link' : 'login'}">${googleMark()} ${link ? 'Connect Google' : 'Continue with Google'}</button>`;
+  const phone = phoneIdentityEnabled && !hasPhone ? `<button class="button secondary" type="button" data-action="identity-phone" data-mode="${link ? 'link' : 'login'}">${icon('phone', 17)} ${link ? 'Connect phone' : 'Continue with phone'}</button>` : '';
+  if (!google && !phone) return '';
+  return `<div class="identity-options" aria-label="${link ? 'Connect a sign-in method' : 'Sign-in options'}">${google}${phone}</div>${link ? '' : '<div class="auth-divider"><span>' + escape(divider) + '</span></div>'}`;
+}
+
+function connectedMethods(identities) {
+  if (!identities.length) return '';
+  return `<div class="linked-methods" aria-label="Connected sign-in methods">${identities.map(item => {
+    const phone = item.provider === 'phone';
+    const label = phone ? 'Phone' : 'Google';
+    const address = phone ? item.phone : item.email;
+    return `<div class="linked-method" data-connected-provider="${escape(item.provider)}"><div class="linked-method-heading"><span class="linked-method-provider">${phone ? icon('phone', 18) : googleMark()} ${label}</span><span class="connection-badge">${icon('circleCheck', 14)} Connected</span></div><p class="linked-method-address">${escape(address || label + ' account')}</p></div>`;
+  }).join('')}</div>`;
+}
+
+function identityFeedback(message, state = 'success') {
+  const feedback = document.querySelector('#identity-feedback');
+  if (!feedback) return notify(message);
+  feedback.hidden = false;
+  feedback.textContent = message;
+  feedback.dataset.state = state;
+  feedback.setAttribute('role', state === 'error' ? 'alert' : 'status');
+}
+
+async function finishIdentityConnection(provider) {
+  const account = await renderAccountWorkspaces();
+  const label = provider === 'phone' ? 'Phone' : 'Google';
+  if (account.identities.some(item => item.provider === provider)) {
+    identityFeedback(`${label} connected successfully. You can use it to sign in to this Relay account.`);
+  } else {
+    identityFeedback(`${label} sign-in completed, but the connection could not be confirmed. Please try connecting again.`, 'error');
+  }
+  document.querySelector('#identity-feedback')?.scrollIntoView({ block: 'nearest' });
 }
 
 async function googleLogin(button) {
+  const link = button.dataset.mode === 'link';
+  const previous = button.innerHTML;
   button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  button.innerHTML = `${googleMark()} ${link ? 'Connecting Google…' : 'Signing in…'}`;
+  if (link) identityFeedback('Complete the Google sign-in window to connect your account.', 'pending');
   try {
     const idToken = await googleSignIn();
-    await api('account/identity', 'POST', { idToken, mode: button.dataset.mode });
-    location.assign('/workspaces');
+    if (link) identityFeedback('Saving your Google connection…', 'pending');
+    await api('account/identity', 'POST', { idToken, mode: link ? 'link' : 'login' });
+    if (link) await finishIdentityConnection('google.com');
+    else location.assign('/workspaces');
   } catch (error) {
-    notify(error.status ? error.message : identityError(error));
+    const message = error.status ? error.message : identityError(error);
+    if (link) identityFeedback(message, 'error');
+    else notify(message);
+  } finally {
     button.disabled = false;
+    button.removeAttribute('aria-busy');
+    button.innerHTML = previous;
   }
 }
 
@@ -561,7 +609,8 @@ function phoneLogin(mode = 'login') {
       const idToken = await challenge.confirm(currentForm.elements.code.value);
       await api('account/identity', 'POST', { idToken, mode });
       dialog.close();
-      location.assign('/workspaces');
+      if (mode === 'link') await finishIdentityConnection('phone');
+      else location.assign('/workspaces');
     } catch (error) {
       if (typeof error.code === 'string' && error.code.startsWith('auth/')) throw new Error(identityError(error));
       throw error;
@@ -610,7 +659,7 @@ async function renderAccountWorkspaces() {
     <section class="hub-intro"><div><p class="eyebrow">YOUR RELAY ACCOUNT</p><h1>All your workspaces.</h1><p class="hub-greeting">Signed in as ${escape(name)}. Pick up where you left off.</p></div><div class="hub-actions"><button class="button secondary" data-action="join-workspace">${icon('link', 17)} Join workspace</button><a class="button primary" href="/developer?create=1">${icon('plus', 17)} New workspace</a></div></section>
     <div class="hub-filterbar"><div class="hub-filters" role="group" aria-label="Filter workspaces"><button data-hub-filter="all" aria-pressed="true">All <span>${data.workspaces.length}</span></button><button data-hub-filter="developer" aria-pressed="false">Created <span>${data.workspaces.filter(item => item.role === 'developer').length}</span></button><button data-hub-filter="mediator" aria-pressed="false">Joined <span>${data.workspaces.filter(item => item.role === 'mediator').length}</span></button></div><label class="search hub-search">${icon('search', 16)}<input type="search" id="workspace-search" placeholder="Search workspaces" aria-label="Search workspaces"></label></div>
     <section id="workspace-cards" class="workspace-cards" aria-label="Your workspaces"></section><p class="hub-count" id="hub-count" aria-live="polite"></p>
-    <section class="hub-account"><div><p class="eyebrow">SIGN-IN & ACCESS</p><h2>Your work stays with your account.</h2><p>Join a workspace once with its project ID and password. It will appear here whenever you sign in, while you have access.</p>${account.identities.length ? `<div class="connected-identities">${account.identities.map(item => `<span>${icon(item.provider === 'phone' ? 'phone' : 'shield', 14)} ${escape(item.email || item.phone || 'Google account')}</span>`).join('')}</div>` : ''}</div><div class="hub-account-methods">${identityButtons(true)}${identityEnabled ? '<p class="field-hint">Connect another sign-in method to this account to keep the same workspaces.</p>' : ''}</div></section>
+    <section class="hub-account"><div><p class="eyebrow">SIGN-IN & ACCESS</p><h2>Your work stays with your account.</h2><p>Join a workspace once with its project ID and password. It will appear here whenever you sign in, while you have access.</p></div><div class="hub-account-methods">${connectedMethods(account.identities)}${identityButtons(true, '', account.identities)}<p id="identity-feedback" class="identity-feedback" role="status" hidden></p>${identityEnabled || account.identities.length ? `<p class="field-hint">${account.identities.length ? 'Your connected sign-in methods are saved to this Relay account.' : 'Connect a sign-in method to keep the same workspaces when you use Google or your phone.'}</p>` : ''}</div></section>
   </main>`;
   let filter = 'all';
   const paint = () => {
@@ -626,6 +675,7 @@ async function renderAccountWorkspaces() {
     paint();
   }));
   paint();
+  return account;
 }
 
 function joinWorkspace() {

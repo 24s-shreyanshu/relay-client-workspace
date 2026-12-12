@@ -36,12 +36,16 @@ test('Google and phone identities require a trusted signature, project and recen
       CREATE TABLE account_identities (subject TEXT PRIMARY KEY, owner TEXT, provider TEXT, email TEXT, phone TEXT, display_name TEXT);`);
     db.prepare('INSERT INTO developers VALUES (?)').run('existing-owner');
     db.prepare('INSERT INTO developer_accounts VALUES (?, ?, ?)').run('existing-user','existing-owner','legacy-secret');
-    const queries={get:(sql,...args)=>db.prepare(sql).get(...args),run:(sql,...args)=>db.prepare(sql).run(...args)};
+    const queries={get:(sql,...args)=>db.prepare(sql).get(...args),all:(sql,...args)=>db.prepare(sql).all(...args),run:(sql,...args)=>db.prepare(sql).run(...args)};
     let signedInOwner;
     const helpers={fail:(status,message)=>{throw Object.assign(new Error(message),{status})},result:(data,status=200)=>({data,status}),developer:async requestDb=> 'existing-owner',readCookie:()=>null,passwordHash:()=> 'hashed',startDeveloperSession:async(d,r,s,owner)=>{signedInOwner=owner},loginLimit:async()=>({address:'test',now:Date.now(),attempts:0}),recordAttempt:async()=>{}};
     const invoke=(value,mode,auth=helpers)=>handleAccountApi(queries,{method:'POST'},{},'/api/account/identity',{idToken:value,mode},auth);
     assert.equal((await invoke(await token(),'link')).status,200);
     assert.equal(signedInOwner,'existing-owner');
+    const savedAccount = await handleAccountApi(queries,{method:'GET'},{},'/api/account/session',null,helpers);
+    assert.equal(savedAccount.data.identities.length,1);
+    assert.equal(savedAccount.data.identities[0].provider,'google.com');
+    assert.equal(savedAccount.data.identities[0].email,'verified@example.invalid');
     assert.equal((await invoke(await token(),'login')).status,200);
     assert.equal(signedInOwner,'existing-owner');
     assert.equal((await invoke(await token(),'link',{...helpers,developer:async()=> 'another-owner'})).status,409);
