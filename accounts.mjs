@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { verifyIdentity } from './identity.mjs';
 
 export async function handleAccountApi(db, request, response, path, body, auth) {
-  const { fail, result, developer, readCookie, publicProject, passwordHash, startDeveloperSession, loginLimit, recordAttempt, verifyPassword } = auth;
+  const { fail, result, developer, googleAccount, readCookie, publicProject, passwordHash, startDeveloperSession, loginLimit, recordAttempt, verifyPassword } = auth;
   const method = request.method;
   async function memberProject(owner, id) {
     const project = await db.get('SELECT * FROM projects WHERE id = ?', id);
@@ -23,9 +23,18 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
       await recordAttempt(db, address, now + 60_000);
       return result({ error: error.status === 503 ? error.message : 'Your sign-in could not be verified. Please sign in again.' }, error.status === 503 ? 503 : 401);
     }
+    if (identity.provider !== 'google.com') return result({ error: 'Use Google to sign in to ScopeGivi.' }, 401);
     const existing = await db.get('SELECT owner FROM account_identities WHERE subject = ?', identity.subject);
     if (linkOwner && existing && existing.owner !== linkOwner) return result({ error: 'This sign-in already belongs to another ScopeGivi account. Sign in to that account to view its workspaces.' }, 409);
     let owner = existing?.owner || linkOwner;
+    if (!owner && readCookie(request, 'relay_developer_session')) {
+      try {
+        const legacyOwner = await developer(db, request);
+        const connected = await db.get('SELECT subject FROM account_identities WHERE owner = ?', legacyOwner);
+        const claimed = await db.get('SELECT target_owner FROM account_recoveries WHERE source_owner = ?', legacyOwner);
+        if (!connected && !claimed) owner = legacyOwner;
+      } catch (error) { if (error.status !== 401) throw error; }
+    }
     if (!owner) {
       owner = randomUUID();
       await db.run('INSERT INTO developers (token) VALUES (?)', owner);
@@ -34,7 +43,8 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
     await db.run(`INSERT INTO account_identities (subject, owner, provider, email, phone, display_name) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (subject) DO UPDATE SET provider = excluded.provider, email = excluded.email, phone = excluded.phone, display_name = excluded.display_name`,
       identity.subject, owner, identity.provider, identity.email, identity.phone, identity.name);
-    await startDeveloperSession(db, request, response, owner);
+    const sessionToken = await startDeveloperSession(db, request, response, owner);
+    if (identity.provider === 'google.com') await db.run('INSERT INTO google_sessions (token, subject, verified_at) VALUES (?, ?, ?)', sessionToken, identity.subject, Date.now());
     await saveCurrentProject(db, request, owner, readCookie);
     return result({});
   }
@@ -44,8 +54,12 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
   if (path === '/api/account/session' && method === 'GET') {
     const account = await db.get('SELECT username FROM developer_accounts WHERE owner = ?', owner);
     const identities = await db.all('SELECT provider, email, phone, display_name FROM account_identities WHERE owner = ?', owner);
-    return result({ username: account.username, identities });
+    let googleAuthenticated = false;
+    try { await googleAccount(db, request); googleAuthenticated = true; }
+    catch (error) { if (error.status !== 401) throw error; }
+    return result({ username: account.username, identities, googleAuthenticated });
   }
+  await googleAccount(db, request);
   if (path === '/api/account/workspaces' && method === 'GET') {
     const owned = await db.all('SELECT * FROM projects WHERE owner = ? ORDER BY ' + db.projectOrder, owner);
     const joined = await db.all('SELECT projects.* FROM projects JOIN project_members ON project_members.project_id = projects.id WHERE project_members.owner = ? AND projects.owner <> ? ORDER BY project_members.joined_at DESC', owner, owner);
@@ -66,6 +80,34 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
     }
     if (row.owner !== owner) await db.run('INSERT INTO project_members (owner, project_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (owner, project_id) DO NOTHING', owner, row.id, Date.now());
     return result({ id: row.id, role: row.owner === owner ? 'developer' : 'mediator' });
+  }
+  if (path === '/api/account/recover' && method === 'POST') {
+    const { address, now, attempts } = await loginLimit(db, request, 'recover');
+    if (attempts >= 10) return result({ error: 'Too many attempts. Try again in 10 minutes.' }, 429);
+    const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().slice(0, 32) : '';
+    const password = typeof body.password === 'string' && body.password.length <= 128 ? body.password : '';
+    const source = await db.get('SELECT owner, secret FROM developer_accounts WHERE username = ?', username);
+    if (!verifyPassword(password, source?.secret)) {
+      await recordAttempt(db, address, now + 600000);
+      return result({ error: 'The previous username or password is incorrect.' }, 401);
+    }
+    if (source.owner === owner) return result({ recovered: 0 });
+    if (await db.get('SELECT subject FROM account_identities WHERE owner = ?', source.owner)) {
+      return result({ error: 'That account already has a connected sign-in method. Sign in with that account instead.' }, 409);
+    }
+    const claim = await db.get('SELECT target_owner FROM account_recoveries WHERE source_owner = ?', source.owner);
+    if (claim && claim.target_owner !== owner) return result({ error: 'These workspaces have already been recovered into another account.' }, 409);
+    const projects = await db.all('SELECT id FROM projects WHERE owner = ?', source.owner);
+    const memberships = await db.all('SELECT project_id FROM project_members WHERE owner = ?', source.owner);
+    await db.run('UPDATE projects SET owner = ? WHERE owner = ?', owner, source.owner);
+    await db.run(`INSERT INTO project_members (owner, project_id, joined_at)
+      SELECT ?, project_id, joined_at FROM project_members WHERE owner = ?
+      ON CONFLICT (owner, project_id) DO NOTHING`, owner, source.owner);
+    await db.run('DELETE FROM project_members WHERE owner = ?', source.owner);
+    await db.run('DELETE FROM developer_sessions WHERE owner = ?', source.owner);
+    await db.run(`INSERT INTO account_recoveries (source_owner, target_owner, recovered_at) VALUES (?, ?, ?)
+      ON CONFLICT (source_owner) DO NOTHING`, source.owner, owner, Date.now());
+    return result({ recovered: projects.length + memberships.length });
   }
   const match = path.match(/^\/api\/account\/projects\/([a-f0-9-]+)$/);
   if (match && method === 'GET') {

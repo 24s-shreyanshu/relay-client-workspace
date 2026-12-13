@@ -5,7 +5,7 @@ const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/servic
 export function identityConfig() {
   const { FIREBASE_API_KEY: apiKey, FIREBASE_AUTH_DOMAIN: authDomain, FIREBASE_PROJECT_ID: projectId, FIREBASE_APP_ID: appId } = process.env;
   if (!apiKey || !authDomain || !projectId || !appId) return { enabled: false };
-  return { enabled: true, providers: { google: true, phone: process.env.FIREBASE_PHONE_ENABLED === 'true' }, firebase: { apiKey, authDomain, projectId, appId } };
+  return { enabled: true, providers: { google: true, phone: false }, firebase: { apiKey, authDomain, projectId, appId } };
 }
 
 export async function verifyIdentity(idToken) {

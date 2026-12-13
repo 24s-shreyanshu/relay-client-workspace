@@ -25,6 +25,14 @@ const schema = `
     subject TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES developer_accounts(owner),
     provider TEXT NOT NULL, email TEXT, phone TEXT, display_name TEXT
   );
+  CREATE TABLE IF NOT EXISTS google_sessions (
+    token TEXT PRIMARY KEY REFERENCES developer_sessions(token) ON DELETE CASCADE,
+    subject TEXT NOT NULL REFERENCES account_identities(subject), verified_at BIGINT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS account_recoveries (
+    source_owner TEXT PRIMARY KEY REFERENCES developer_accounts(owner),
+    target_owner TEXT NOT NULL REFERENCES developer_accounts(owner), recovered_at BIGINT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS project_members (
     owner TEXT NOT NULL REFERENCES developer_accounts(owner), project_id TEXT NOT NULL REFERENCES projects(id),
     joined_at BIGINT NOT NULL, PRIMARY KEY (owner, project_id)

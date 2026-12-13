@@ -52,6 +52,7 @@ let statusFilter = '';
 let page = 1;
 let selected = new Set();
 let toastTimer;
+let statusSavePending = false;
 const sharePasswords = new Map();
 
 function icon(name, size = 18) {
@@ -95,7 +96,7 @@ async function api(path, method = 'GET', body) {
   });
   const data = await response.json();
   if (!response.ok) {
-    if (data.code === 'session_expired') {
+    if (data.code === 'session_expired' || data.code === 'google_signin_required') {
       project = null;
       projects = [];
       sharePasswords.clear();
@@ -287,10 +288,10 @@ function updateSelection(visible = matchedRows().slice((page - 1) * perPage, pag
 
 function rowCell(row, column, index) {
   const value = row.values[column.id];
-  if (!value) return '<td class="missing-value">—</td>';
+  if (!value && column.type !== 'status') return '<td class="missing-value">—</td>';
   if (column.type === 'status') {
-    const statusClass = { 'In progress': 'progress', 'Awaiting review': 'review', 'Completed': 'completed', 'New': 'new' }[value] || 'new';
-    return `<td><span class="status-chip ${statusClass}"><i></i>${escape(value)}</span></td>`;
+    const name = row.values[project.columns[0].id] || 'client record';
+    return `<td><select class="inline-status" aria-label="${escape(column.name)} for ${escape(name)}" data-status-row="${row.id}" data-status-column="${column.id}"><option value="" ${!value ? 'selected' : ''}>Select status</option>${statuses.map(status => `<option value="${status}" ${status === value ? 'selected' : ''}>${status}</option>`).join('')}</select></td>`;
   }
   if (column.type === 'date') {
     const date = new Date(value + 'T12:00:00');
@@ -351,8 +352,7 @@ function renderLanding() {
       <nav aria-label="Main navigation">
         ${themeSwitch()}
         <a class="nav-text" href="#how-it-works">How it works</a>
-        <a class="button secondary" href="/mediator">Mediator sign-in</a>
-        <a class="button primary" href="/workspaces">Open workspace ${icon('external', 16)}</a>
+        <a class="button primary" href="/workspaces">Sign in ${icon('external', 16)}</a>
       </nav>
     </header>
     <section class="landing-hero" aria-labelledby="entry-title">
@@ -361,8 +361,8 @@ function renderLanding() {
         <h1 id="entry-title">CLIENT WORK.<br><span>CLEAR DIRECTION.</span></h1>
         <p class="landing-description">One place to organize your leads, shape your project, and keep every handoff moving.</p>
         <div class="landing-actions">
-          <a href="/developer" class="button primary large-button">Developer workspace ${icon('external', 18)}</a>
-          <a href="/mediator" class="landing-secondary">Mediator sign-in ${icon('chevronRight', 15)}</a>
+          <a href="/workspaces" class="button primary large-button">Get started ${icon('external', 18)}</a>
+          <p class="entry-flow-note">Sign in with Google. Then choose Developer or Mediator.</p>
         </div>
         <p class="privacy-note">${icon('lock', 14)} Client details are available after sign-in.</p>
       </div>
@@ -389,7 +389,7 @@ function renderLanding() {
       <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>CONTROL PROJECT ACCESS</h2><p>Invite your mediator with a project ID and password.</p></div></article>
       <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>TRACK THE NEXT STEP</h2><p>Update records and track progress together in one place.</p></div></article>
     </section>
-    <footer class="landing-footer"><span>ScopeGivi. Built for the work between people.</span><a href="/developer">Your workspace ${icon('external', 14)}</a></footer>
+    <footer class="landing-footer"><span>ScopeGivi. Built for the work between people.</span><a href="/workspaces">Your workspace ${icon('external', 14)}</a></footer>
   </main>`;
 }
 
@@ -399,7 +399,7 @@ function authStory() {
     <h2 id="auth-story-title">EVERY DETAIL.<br><span>A SHARED VIEW.</span></h2>
     <p>Your projects and client details, ready for the next person to move them forward.</p>
     <div class="auth-flow"><span>${icon('folder', 18)} Create a project</span><i></i><span>${icon('users', 18)} Share the details</span><i></i><span>${icon('circleCheck', 18)} Work together</span></div>
-    <div class="auth-assurance">${icon('lock', 17)}<p>Each mediator signs in to their invited project.</p></div>
+    <div class="auth-assurance">${icon('lock', 17)}<p>One Google account. Your developer and mediator workspaces.</p></div>
   </section>`;
 }
 
@@ -443,68 +443,8 @@ async function loadDeveloperWorkspace() {
   if (requested && project?.id !== requested) throw new Error('This workspace is no longer available to your account.');
 }
 
-function renderDeveloperSignIn(register = false, message = '') {
-  app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
-    <div class="auth-layout">${authStory()}<div class="signin-card">
-      <span class="auth-role-label">${icon('shield', 16)} Developer workspace</span>
-      <h1>${register ? 'Create a developer account' : 'Developer sign-in'}</h1>
-      <p>${register ? 'Already have projects? Create your account in the browser you used to set them up.' : 'Sign in to manage your projects and client records.'}</p>
-      ${message ? `<p class="field-hint" role="status">${escape(message)}</p>` : ''}
-      ${identityButtons()}
-      ${identityEnabled ? '<p class="account-access-note">To keep existing projects, sign in with your username first. Connect Google or phone from All workspaces.</p>' : ''}
-      <form id="signin-form">
-        <label class="field" for="developer-username">Username</label>
-        <input class="input" id="developer-username" name="username" required minlength="3" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" ${register ? 'aria-describedby="username-hint"' : ''}>
-        ${register ? '<p class="field-hint" id="username-hint">Use 3–32 characters. Letters, numbers, spaces, dots, underscores, and hyphens are allowed. Start with a letter or number.</p>' : ''}
-        ${inputPassword('Password', register ? 'new-password' : 'current-password', 12)}
-        ${register ? '<p class="field-hint">Use at least 12 characters.</p>' : ''}
-        <p class="form-error" role="alert" hidden></p>
-        <button class="button primary signin-submit" type="submit">${register ? 'Create account' : 'Sign in'} ${icon('chevronRight', 17)}</button>
-      </form>
-      <button class="button secondary signin-submit" type="button" data-action="${register ? 'developer-login' : 'developer-register'}">${register ? 'Back to sign-in' : 'Create a developer account'}</button>
-    </div></div>
-  </main>`;
-  const form = document.querySelector('#signin-form');
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    await submit(form, async () => {
-      await api(register ? 'developer/register' : 'developer/session', 'POST', Object.fromEntries(new FormData(form)));
-      location.assign('/workspaces');
-    });
-  });
-}
-
-function renderSignIn(message = '') {
-  const prefill = new URLSearchParams(location.search).get('project') || '';
-  app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
-    <div class="auth-layout">${authStory()}<div class="signin-card">
-      <span class="auth-role-label">${icon('lock', 16)} Invited collaborators</span>
-      <h1>Mediator sign-in</h1>
-      <p>Enter the project ID and password shared by your developer.</p>
-      <a class="account-entry-link" href="/workspaces">${icon('grid', 16)} Sign in to see all your workspaces ${icon('chevronRight', 15)}</a>
-      ${identityButtons(false, 'or use project credentials')}
-      ${message ? `<p class="field-hint" role="status">${escape(message)}</p>` : ''}
-      <form id="signin-form">
-        <label class="field" for="signin-project">Project ID</label>
-        <input class="input" id="signin-project" name="code" required maxlength="32" autocomplete="username" value="${escape(prefill)}" placeholder="e.g. NS-1042">
-        ${inputPassword('Project password', 'current-password')}
-        <p class="form-error" role="alert" hidden></p>
-        <button class="button primary signin-submit" type="submit">Sign in ${icon('chevronRight', 17)}</button>
-      </form>
-    </div></div>
-  </main>`;
-  const form = document.querySelector('#signin-form');
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    await submit(form, async () => {
-      project = await api('mediator/session', 'POST', Object.fromEntries(new FormData(form)));
-      resetTable();
-      renderWorkspace();
-    });
-  });
-}
+function renderDeveloperSignIn(register = false, message = '') { renderAccountLogin(false, message); }
+function renderSignIn(message = '') { renderAccountLogin(false, message); }
 
 async function loadIdentityOptions() {
   try {
@@ -573,11 +513,10 @@ async function googleLogin(button) {
     if (link) identityFeedback('Saving your Google connection…', 'pending');
     await api('account/identity', 'POST', { idToken, mode: link ? 'link' : 'login' });
     if (link) await finishIdentityConnection('google.com');
-    else location.assign('/workspaces');
+    else location.assign(postGoogleDestination());
   } catch (error) {
     const message = error.status ? error.message : identityError(error);
-    if (link) identityFeedback(message, 'error');
-    else notify(message);
+    identityFeedback(message, 'error');
   } finally {
     button.disabled = false;
     button.removeAttribute('aria-busy');
@@ -610,7 +549,7 @@ function phoneLogin(mode = 'login') {
       await api('account/identity', 'POST', { idToken, mode });
       dialog.close();
       if (mode === 'link') await finishIdentityConnection('phone');
-      else location.assign('/workspaces');
+      else location.assign(postGoogleDestination());
     } catch (error) {
       if (typeof error.code === 'string' && error.code.startsWith('auth/')) throw new Error(identityError(error));
       throw error;
@@ -619,53 +558,51 @@ function phoneLogin(mode = 'login') {
   dialog.addEventListener('close', () => { challenge?.clear(); form.reset(); }, { once: true });
 }
 
+function postGoogleDestination() {
+  const query = new URLSearchParams(location.search);
+  const invite = query.get('project') || query.get('join');
+  return '/workspaces' + (invite && /^[A-Za-z0-9-]{3,32}$/.test(invite) ? '?join=' + encodeURIComponent(invite.toUpperCase()) : '');
+}
+
 function renderAccountLogin(register = false, message = '') {
   app.innerHTML = `<main class="signin" id="main-content">
     <div class="signin-header"><a href="/" class="brand-home" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
-    <div class="auth-layout">${authStory()}<div class="signin-card">
-      <span class="auth-role-label">${icon('users', 16)} Your ScopeGivi account</span>
-      <h1>${register ? 'Create your ScopeGivi account' : 'Sign in to ScopeGivi'}</h1>
-      <p>See the workspaces you created and joined, together in one place.</p>
-      ${message ? `<p class="field-hint" role="status">${escape(message)}</p>` : ''}
-      ${identityButtons()}
-      <form id="account-signin-form">
-        <label class="field" for="account-username">Username</label>
-        <input class="input" id="account-username" name="username" required minlength="3" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false">
-        ${register ? '<p class="field-hint">Use 3–32 letters, numbers, spaces, dots, underscores, or hyphens. Start with a letter or number.</p>' : ''}
-        ${inputPassword('Password', register ? 'new-password' : 'current-password', 12)}
-        ${register ? '<p class="field-hint">Use at least 12 characters.</p>' : ''}
-        <p class="form-error" role="alert" hidden></p>
-        <button class="button primary signin-submit" type="submit">${register ? 'Create account' : 'Sign in'} ${icon('chevronRight', 17)}</button>
-      </form>
-      <button class="button secondary signin-submit" type="button" data-action="${register ? 'account-login' : 'account-register'}">${register ? 'Back to sign-in' : 'Create a ScopeGivi account'}</button>
-      <p class="account-access-note">Already have a developer account? Use the same username and password first, then connect a new sign-in method inside your account. Have a project invitation? <a href="/mediator">Open your project</a>.</p>
+    <div class="auth-layout">${authStory()}<div class="signin-card google-entry-card">
+      <span class="auth-role-label">${icon('shield', 16)} STEP 1 / SIGN IN</span>
+      <h1>Sign in to ScopeGivi</h1>
+      <p>Continue with Google to get started. You will choose Developer or Mediator after signing in.</p>
+      ${message ? `<p class="entry-message" role="status">${escape(message)}</p>` : ''}
+      <div class="identity-options"><button class="button secondary identity-google" type="button" data-action="identity-google" data-mode="login" ${identityEnabled ? '' : 'disabled'}>${googleMark()} Continue with Google</button></div>
+      <p id="identity-feedback" class="entry-message" role="status" hidden></p>
+      ${identityEnabled ? '' : '<p class="entry-message" role="alert">Google sign-in is currently unavailable. Please refresh and try again.</p>'}
+      <ol class="entry-steps" aria-label="Getting started"><li><span>1</span> Sign in with Google</li><li><span>2</span> Choose Developer or Mediator</li><li><span>3</span> Create or open your workspace</li></ol>
+      <p class="account-access-note">Already have projects? Use your connected Google account. Older username-based workspaces can be recovered after Google sign-in.</p>
     </div></div>
   </main>`;
-  const form = document.querySelector('#account-signin-form');
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    submit(form, async () => {
-      await api(register ? 'account/register' : 'account/session', 'POST', Object.fromEntries(new FormData(form)));
-      location.replace('/workspaces');
-    });
-  });
 }
 
 async function renderAccountWorkspaces() {
   const [account, data] = await Promise.all([api('account/session'), api('account/workspaces')]);
+  if (!account.googleAuthenticated) return renderAccountLogin(false, 'Continue with Google to access your workspaces.');
   const name = account.identities.find(identity => identity.display_name)?.display_name || account.identities.find(identity => identity.email)?.email || account.identities.find(identity => identity.phone)?.phone || account.username;
   app.innerHTML = `<main class="workspace-hub" id="main-content">
     <header class="hub-header"><a class="brand-home" href="/" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<button class="button secondary top-action" data-action="account-sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div></header>
-    <section class="hub-intro"><div><p class="eyebrow">YOUR SCOPEGIVI ACCOUNT</p><h1>All your workspaces.</h1><p class="hub-greeting">Signed in as ${escape(name)}. Pick up where you left off.</p></div><div class="hub-actions"><button class="button secondary" data-action="join-workspace">${icon('link', 17)} Join workspace</button><a class="button primary" href="/developer?create=1">${icon('plus', 17)} New workspace</a></div></section>
+    <section class="hub-intro"><div><p class="eyebrow">YOUR SCOPEGIVI ACCOUNT</p><h1>All your workspaces.</h1><p class="hub-greeting">Signed in as ${escape(name)}. Pick up where you left off.</p></div></section>
+    <section class="role-section" aria-labelledby="role-title"><p class="eyebrow">STEP 2 / CHOOSE HOW TO WORK</p><h2 id="role-title">Developer or Mediator?</h2><div class="role-choices">
+      <article class="role-choice"><span class="role-symbol">${icon('shield', 23)}</span><h3>Developer</h3><p>Create client tables, manage projects, and share work with mediators.</p><button class="button secondary" data-action="choose-developer">Continue as Developer ${icon('chevronRight', 15)}</button></article>
+      <article class="role-choice"><span class="role-symbol mediator">${icon('users', 23)}</span><h3>Mediator</h3><p>Join an invited workspace, update client details, and keep work moving.</p><button class="button secondary" data-action="choose-mediator">Continue as Mediator ${icon('chevronRight', 15)}</button></article>
+    </div><div class="role-next-step" id="role-next-step" hidden></div></section>
+    <div class="saved-workspaces-heading"><h2>Your workspaces</h2><p>Open a saved workspace below, or choose a role to create or join one.</p></div>
     <div class="hub-filterbar"><div class="hub-filters" role="group" aria-label="Filter workspaces"><button data-hub-filter="all" aria-pressed="true">All <span>${data.workspaces.length}</span></button><button data-hub-filter="developer" aria-pressed="false">Created <span>${data.workspaces.filter(item => item.role === 'developer').length}</span></button><button data-hub-filter="mediator" aria-pressed="false">Joined <span>${data.workspaces.filter(item => item.role === 'mediator').length}</span></button></div><label class="search hub-search">${icon('search', 16)}<input type="search" id="workspace-search" placeholder="Search workspaces" aria-label="Search workspaces"></label></div>
     <section id="workspace-cards" class="workspace-cards" aria-label="Your workspaces"></section><p class="hub-count" id="hub-count" aria-live="polite"></p>
     <section class="hub-account"><div><p class="eyebrow">SIGN-IN & ACCESS</p><h2>Your work stays with your account.</h2><p>Join a workspace once with its project ID and password. It will appear here whenever you sign in, while you have access.</p></div><div class="hub-account-methods">${connectedMethods(account.identities)}${identityButtons(true, '', account.identities)}<p id="identity-feedback" class="identity-feedback" role="status" hidden></p>${identityEnabled || account.identities.length ? `<p class="field-hint">${account.identities.length ? 'Your connected sign-in methods are saved to this ScopeGivi account.' : 'Connect a sign-in method to keep the same workspaces when you use Google or your phone.'}</p>` : ''}</div></section>
+    <section class="hub-recovery"><div><h2>Have an older ScopeGivi account?</h2><p>Recover its workspaces using your previous username and password.</p></div><button class="button secondary" data-action="recover-workspaces">Recover existing workspaces</button></section>
   </main>`;
   let filter = 'all';
   const paint = () => {
     const text = document.querySelector('#workspace-search').value.trim().toLowerCase();
     const visible = data.workspaces.filter(item => (filter === 'all' || item.role === filter) && (item.name + ' ' + item.code).toLowerCase().includes(text));
-    document.querySelector('#workspace-cards').innerHTML = visible.length ? visible.map(item => `<a class="workspace-card" href="/${item.role}?workspace=${encodeURIComponent(item.id)}"><div class="workspace-card-top"><span class="workspace-card-icon">${icon('folder', 21)}</span><span class="workspace-role ${item.role}">${item.role === 'developer' ? 'Developer' : 'Mediator'}</span></div><p class="eyebrow">${escape(item.code)}</p><h2>${escape(item.name)}</h2><div class="workspace-card-bottom"><span>${item.recordCount} client ${item.recordCount === 1 ? 'record' : 'records'}</span><span>Open workspace ${icon('external', 15)}</span></div></a>`).join('') : `<div class="hub-empty">${icon('folder', 29)}<h2>${data.workspaces.length ? 'No matching workspaces' : 'Your next project starts here.'}</h2><p>${data.workspaces.length ? 'Try a different search or filter.' : 'Create a workspace or join one using the project ID and password shared with you.'}</p></div>`;
+    document.querySelector('#workspace-cards').innerHTML = visible.length ? visible.map(item => `<a class="workspace-card" href="/${item.role}?workspace=${encodeURIComponent(item.id)}"><div class="workspace-card-top"><span class="workspace-card-icon">${icon('folder', 21)}</span><span class="workspace-role ${item.role}">${item.role === 'developer' ? 'Developer' : 'Mediator'}</span></div><p class="eyebrow">${escape(item.code)}</p><h2>${escape(item.name)}</h2><div class="workspace-card-bottom"><span>${item.recordCount} client ${item.recordCount === 1 ? 'record' : 'records'}</span><span>Open workspace ${icon('external', 15)}</span></div></a>`).join('') : `<div class="hub-empty">${icon('folder', 29)}<h2>${data.workspaces.length ? 'No matching workspaces' : 'Your next project starts here.'}</h2><p>${data.workspaces.length ? 'Try a different search or filter.' : 'Choose Developer to create your first workspace, or Mediator to join an invitation.'}</p></div>`;
     document.querySelector('#hub-count').textContent = `${visible.length} ${visible.length === 1 ? 'workspace' : 'workspaces'}${filter === 'all' && !text ? '' : ' shown'}`;
   };
   document.querySelector('#workspace-search').addEventListener('input', paint);
@@ -674,18 +611,42 @@ async function renderAccountWorkspaces() {
     document.querySelectorAll('[data-hub-filter]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
     paint();
   }));
+  const chooseRole = role => {
+    filter = role;
+    document.querySelectorAll('[data-hub-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.hubFilter === role)));
+    document.querySelectorAll('.role-choice').forEach(card => card.classList.toggle('selected', Boolean(card.querySelector(`[data-action="choose-${role}"]`))));
+    const next = document.querySelector('#role-next-step');next.hidden = false;
+    next.innerHTML = role === 'developer'
+      ? `<div><h3>Developer workspace</h3><p>Create a new project or open one of your developer workspaces below.</p></div><a class="button primary" href="/developer?create=1">${icon('plus', 17)} Create workspace</a>`
+      : `<div><h3>Mediator workspace</h3><p>Join with the project ID and password from your developer, or open a saved invitation below.</p></div><button class="button primary" data-action="join-workspace">${icon('link', 17)} Join workspace</button>`;
+    paint();
+    next.scrollIntoView({ block: 'nearest' });
+  };
+  document.querySelector('[data-action="choose-developer"]').addEventListener('click', () => chooseRole('developer'));
+  document.querySelector('[data-action="choose-mediator"]').addEventListener('click', () => chooseRole('mediator'));
+  const invitation = new URLSearchParams(location.search).get('join');
+  if (invitation && /^[A-Za-z0-9-]{3,32}$/.test(invitation)) chooseRole('mediator');
   paint();
   return account;
 }
 
 function joinWorkspace() {
   openDialog('Join a workspace', 'Enter the project credentials shared by your developer. This saves the workspace to your account.', `
-    <label class="field" for="join-project">Project ID</label><input class="input" id="join-project" name="code" required maxlength="32" autocapitalize="characters" autocomplete="off">
+    <label class="field" for="join-project">Project ID</label><input class="input" id="join-project" name="code" required maxlength="32" autocapitalize="characters" autocomplete="off" value="${escape(new URLSearchParams(location.search).get('join') || '')}">
     ${inputPassword('Project password', 'current-password')}`, 'Join workspace', async form => {
       await api('account/join', 'POST', Object.fromEntries(new FormData(form)));
       dialog.close();
       await renderAccountWorkspaces();
       notify('Workspace added to your account.');
+    });
+}
+
+function recoverWorkspaces() {
+  openDialog('Recover existing workspaces', 'Use the credentials from your older ScopeGivi account. Its workspaces will be added to your current Google account.', `
+    <label class="field" for="recover-username">Previous username</label><input class="input" id="recover-username" name="username" required maxlength="32" autocomplete="username" autocapitalize="none">
+    ${inputPassword('Previous password', 'current-password')}`, 'Recover workspaces', async form => {
+      const result = await api('account/recover', 'POST', Object.fromEntries(new FormData(form)));
+      dialog.close();await renderAccountWorkspaces();notify(result.recovered ? 'Your existing workspaces have been recovered.' : 'There are no additional workspaces to recover.');
     });
 }
 
@@ -739,6 +700,7 @@ function createDialog() {
     projects.unshift(created);
     updateProject(created);
     localStorage.setItem('relay-project', created.id);
+    history.replaceState(null, '', '/developer?workspace=' + encodeURIComponent(created.id));
     section = 'overview';
     resetTable();
     dialog.close();
@@ -907,7 +869,7 @@ function setNavigation(open) {
 
 const actions = {
   'account-login': () => renderAccountLogin(),
-  'account-register': () => renderAccountLogin(true),
+  'recover-workspaces': recoverWorkspaces,
   'identity-google': googleLogin,
   'identity-phone': button => phoneLogin(button.dataset.mode),
   'join-workspace': joinWorkspace,
@@ -949,8 +911,7 @@ const actions = {
       project = null;
       projects = [];
       sharePasswords.clear();
-      if (isMediator) renderSignIn();
-      else location.replace('/');
+      location.replace('/workspaces');
     } catch (error) {
       notify(error.message);
       button.disabled = false;
@@ -970,6 +931,7 @@ document.addEventListener('click', event => {
   if (button.dataset.project && button.dataset.project !== project?.id) {
     project = projects.find(item => item.id === button.dataset.project);
     localStorage.setItem('relay-project', project.id);
+    history.replaceState(null, '', '/developer?workspace=' + encodeURIComponent(project.id));
     resetTable();
     section = 'overview';
     renderWorkspace();
@@ -984,8 +946,22 @@ document.addEventListener('input', event => {
   renderRows();
 });
 
-document.addEventListener('change', event => {
+document.addEventListener('change', async event => {
   const input = event.target;
+  if (input.dataset.statusRow) {
+    if (statusSavePending) return;
+    const row = project.rows.find(item => item.id === input.dataset.statusRow);
+    if (!row) return;
+    statusSavePending = true;
+    document.querySelectorAll('.inline-status').forEach(select => { select.disabled = true; });
+    try {
+      updateProject(await api(routeKey() + '/rows/' + row.id, 'PATCH', { schemaVersion: project.schemaVersion, rowVersion: row.version || 0, values: { ...row.values, [input.dataset.statusColumn]: input.value } }));
+      renderWorkspace();
+      notify('Status updated.');
+    } catch (error) { input.value = row.values[input.dataset.statusColumn] || ''; document.querySelectorAll('.inline-status').forEach(select => { select.disabled = false; }); notify(error.message); }
+    finally { statusSavePending = false; }
+    return;
+  }
   if (input.id === 'status-filter') {
     statusFilter = input.value;
     page = 1;
@@ -1018,34 +994,25 @@ async function boot() {
   }
   await loadIdentityOptions();
   try {
-    if (isAccount) {
-      try { await renderAccountWorkspaces(); }
-      catch (error) {
-        if (error.status === 401) return renderAccountLogin(false, error.code === 'session_expired' ? error.message : '');
-        throw error;
-      }
-      return;
+    let account;
+    try { account = await api('account/session'); }
+    catch (error) {
+      if (error.status === 401) return renderAccountLogin(false, error.code === 'session_expired' ? error.message : '');
+      throw error;
     }
+    if (!account.googleAuthenticated) return renderAccountLogin(false, 'Continue with Google to access your workspaces.');
+    if (isAccount) { await renderAccountWorkspaces(); return; }
+    const params = new URLSearchParams(location.search);
+    const workspaceId = params.get('workspace');
     if (isMediator) {
-      try {
-        const workspaceId = new URLSearchParams(location.search).get('workspace');
-        project = await api('mediator/session' + (workspaceId ? '?projectId=' + encodeURIComponent(workspaceId) : ''));
-        const code = new URLSearchParams(location.search).get('project');
-        if (code && code.toUpperCase() !== project.code) return renderSignIn();
-      } catch (error) {
-        if (error.status === 401) return renderSignIn(error.code === 'session_expired' ? error.message : '');
-        throw error;
-      }
+      if (!workspaceId) { location.replace(postGoogleDestination()); return; }
+      project = await api('mediator/session?projectId=' + encodeURIComponent(workspaceId));
     } else {
-      try {
-        await loadDeveloperWorkspace();
-      } catch (error) {
-        if (error.status === 401) return renderDeveloperSignIn(false, error.code === 'session_expired' ? error.message : '');
-        throw error;
-      }
+      if (!workspaceId && params.get('create') !== '1') { location.replace('/workspaces'); return; }
+      await loadDeveloperWorkspace();
     }
     renderWorkspace();
-    if (isDeveloper && new URLSearchParams(location.search).get('create') === '1') createDialog();
+    if (isDeveloper && params.get('create') === '1') createDialog();
   } catch (error) {
     app.innerHTML = `<main class="error-page">${brand()}<h1>Couldn’t load your workspace</h1><p>${escape(error.message)}</p><a class="button primary" href="">Try again</a></main>`;
   }

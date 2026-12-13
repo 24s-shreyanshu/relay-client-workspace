@@ -5,7 +5,7 @@ import { identityConfig, verifyIdentity } from '../identity.mjs';
 import { handleAccountApi } from '../accounts.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
-test('Google and phone identities require a trusted signature, project and recent verified sign-in', async () => {
+test('Google identities require a trusted signature and phone sign-in cannot bypass Google-first access', async () => {
   const keys=await generateKeyPair('RS256');const jwk=await exportJWK(keys.publicKey);jwk.kid='test-key';
   const original=globalThis.fetch;
   const envNames=['FIREBASE_API_KEY','FIREBASE_AUTH_DOMAIN','FIREBASE_PROJECT_ID','FIREBASE_APP_ID','FIREBASE_PHONE_ENABLED'];const previous=Object.fromEntries(envNames.map(k=>[k,process.env[k]]));
@@ -19,8 +19,7 @@ test('Google and phone identities require a trusted signature, project and recen
   try {
     assert.equal(identityConfig().enabled,true);
     assert.equal((await verifyIdentity(await token())).email,'verified@example.invalid');
-    const phone=await verifyIdentity(await token({firebase:{sign_in_provider:'phone'},phone_number:'+12025550123',email_verified:false}));
-    assert.equal(phone.phone,'+12025550123');assert.equal(phone.email,null);
+    await assert.rejects(verifyIdentity(await token({firebase:{sign_in_provider:'phone'},phone_number:'+12025550123',email_verified:false})));
     for(const value of [
       await token({email_verified:false}),await token({auth_time:now-600}),await token({auth_time:now+100}),
       await token({firebase:{sign_in_provider:'password'}}),await token({}, {issuer:'https://attacker.invalid'}),
@@ -33,12 +32,13 @@ test('Google and phone identities require a trusted signature, project and recen
     const db = new DatabaseSync(':memory:');
     db.exec(`CREATE TABLE developers (token TEXT PRIMARY KEY);
       CREATE TABLE developer_accounts (username TEXT PRIMARY KEY, owner TEXT UNIQUE, secret TEXT);
-      CREATE TABLE account_identities (subject TEXT PRIMARY KEY, owner TEXT, provider TEXT, email TEXT, phone TEXT, display_name TEXT);`);
+      CREATE TABLE account_identities (subject TEXT PRIMARY KEY, owner TEXT, provider TEXT, email TEXT, phone TEXT, display_name TEXT);
+      CREATE TABLE google_sessions (token TEXT PRIMARY KEY, subject TEXT, verified_at BIGINT);`);
     db.prepare('INSERT INTO developers VALUES (?)').run('existing-owner');
     db.prepare('INSERT INTO developer_accounts VALUES (?, ?, ?)').run('existing-user','existing-owner','legacy-secret');
     const queries={get:(sql,...args)=>db.prepare(sql).get(...args),all:(sql,...args)=>db.prepare(sql).all(...args),run:(sql,...args)=>db.prepare(sql).run(...args)};
     let signedInOwner;
-    const helpers={fail:(status,message)=>{throw Object.assign(new Error(message),{status})},result:(data,status=200)=>({data,status}),developer:async requestDb=> 'existing-owner',readCookie:()=>null,passwordHash:()=> 'hashed',startDeveloperSession:async(d,r,s,owner)=>{signedInOwner=owner},loginLimit:async()=>({address:'test',now:Date.now(),attempts:0}),recordAttempt:async()=>{}};
+    const helpers={fail:(status,message)=>{throw Object.assign(new Error(message),{status})},result:(data,status=200)=>({data,status}),developer:async requestDb=> 'existing-owner',googleAccount:async()=> 'existing-owner',readCookie:()=>null,passwordHash:()=> 'hashed',startDeveloperSession:async(d,r,s,owner)=>{signedInOwner=owner;return crypto.randomUUID()},loginLimit:async()=>({address:'test',now:Date.now(),attempts:0}),recordAttempt:async()=>{}};
     const invoke=(value,mode,auth=helpers)=>handleAccountApi(queries,{method:'POST'},{},'/api/account/identity',{idToken:value,mode},auth);
     assert.equal((await invoke(await token(),'link')).status,200);
     assert.equal(signedInOwner,'existing-owner');

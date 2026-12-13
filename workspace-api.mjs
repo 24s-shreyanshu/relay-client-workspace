@@ -97,6 +97,15 @@ async function developer(db, request) {
   return session.owner;
 }
 
+async function googleAccount(db, request) {
+  const owner = await developer(db, request);
+  const proof = await db.get(`SELECT google_sessions.subject FROM google_sessions
+    JOIN account_identities ON account_identities.subject = google_sessions.subject
+    WHERE google_sessions.token = ? AND account_identities.owner = ? AND account_identities.provider = ?`, readCookie(request, developerCookie), owner, 'google.com');
+  if (!proof) fail(401, 'Sign in with Google to continue.', 'google_signin_required');
+  return owner;
+}
+
 async function authenticatedSession(db, request, cookie, table) {
   const token = readCookie(request, cookie);
   if (!token) fail(401, 'Sign in to continue.', 'authentication_required');
@@ -126,6 +135,7 @@ async function startDeveloperSession(db, request, response, owner) {
   await db.run('DELETE FROM developer_sessions WHERE expires <= ?', now);
   const token = issueCookie(request, response, developerCookie, duration);
   await db.run('INSERT INTO developer_sessions (token, owner, expires) VALUES (?, ?, ?)', token, owner, now + duration * 1000);
+  return token;
 }
 
 async function loginLimit(db, request, scope) {
@@ -185,15 +195,12 @@ async function signInDeveloper(db, request, response, body) {
 }
 
 async function mediatorProject(db, request, projectId) {
-  if (projectId && readCookie(request, developerCookie)) {
-    const owner = await developer(db, request);
-    const row = await getProject(db, projectId);
-    const membership = row && await db.get('SELECT owner FROM project_members WHERE owner = ? AND project_id = ?', owner, projectId);
-    if (!row || row.owner !== owner && !membership) fail(404, 'Project not found.');
-    return row;
-  }
-  const session = await authenticatedSession(db, request, 'relay_mediator', 'mediator_sessions');
-  return getProject(db, session.project_id);
+  const owner = await googleAccount(db, request);
+  if (!projectId) fail(400, 'Choose a mediator workspace from your account.');
+  const row = await getProject(db, projectId);
+  const membership = row && await db.get('SELECT owner FROM project_members WHERE owner = ? AND project_id = ?', owner, projectId);
+  if (!row || row.owner !== owner && !membership) fail(404, 'Project not found.');
+  return row;
 }
 
 async function updateData(db, project, data) {
@@ -269,7 +276,7 @@ async function api(db, request, response, path, body) {
     }
     return result({});
   }
-  if (path.startsWith('/api/account/')) return handleAccountApi(db, request, response, path, body, { fail, result, developer, readCookie, publicProject, passwordHash, startDeveloperSession, loginLimit, recordAttempt, verifyPassword });
+  if (path.startsWith('/api/account/')) return handleAccountApi(db, request, response, path, body, { fail, result, developer, googleAccount, readCookie, publicProject, passwordHash, startDeveloperSession, loginLimit, recordAttempt, verifyPassword });
 
   if (path === '/api/developer/register' && method === 'POST') return registerDeveloper(db, request, response, body);
   if (path === '/api/developer/session' && method === 'POST') return signInDeveloper(db, request, response, body);
@@ -281,13 +288,13 @@ async function api(db, request, response, path, body) {
   }
 
   if (path === '/api/developer/workspace' && method === 'GET') {
-    const owner = await developer(db, request);
+    const owner = await googleAccount(db, request);
     const rows = await db.all('SELECT * FROM projects WHERE owner = ? ORDER BY ' + db.projectOrder, owner);
     return result({ projects: rows.map(publicProject) });
   }
 
   if (path === '/api/developer/projects' && method === 'POST') {
-    const owner = await developer(db, request);
+    const owner = await googleAccount(db, request);
     const code = projectCode(body.code);
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > 80) fail(400, 'Enter a project name up to 80 characters.');
@@ -302,28 +309,7 @@ async function api(db, request, response, path, body) {
 
   if (path === '/api/mediator/session') {
     if (method === 'GET') return result(publicProject(await mediatorProject(db, request, new URL(request.url, 'http://localhost').searchParams.get('projectId'))));
-    if (method === 'POST') {
-      const { address, now, attempts } = await loginLimit(db, request, 'mediator');
-      if (attempts >= 20) return result({ error: 'Too many attempts. Try again in a minute.' }, 429);
-      const code = projectCode(body.code).slice(0, 32);
-      const password = typeof body.password === 'string' ? body.password.slice(0, 128) : '';
-      const project = await db.get('SELECT * FROM projects WHERE code = ?', code);
-      if (!verifyPassword(password, project?.secret)) {
-        await recordAttempt(db, address, now + 60_000);
-        return result({ error: 'That project ID or password is incorrect.' }, 401);
-      }
-      const duration = sessionDuration;
-      const token = issueCookie(request, response, 'relay_mediator', duration);
-      await db.run('DELETE FROM mediator_sessions WHERE expires <= ?', now);
-      await db.run('INSERT INTO mediator_sessions (token, project_id, expires) VALUES (?, ?, ?)', token, project.id, now + duration * 1000);
-      if (readCookie(request, developerCookie)) {
-        try {
-          const owner = await developer(db, request);
-          if (owner !== project.owner) await db.run('INSERT INTO project_members (owner, project_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (owner, project_id) DO NOTHING', owner, project.id, Date.now());
-        } catch (error) { if (error.status !== 401) throw error; }
-      }
-      return result(publicProject(project));
-    }
+    if (method === 'POST') fail(401, 'Sign in with Google first, then join the workspace.', 'google_signin_required');
   }
 
   if (path === '/api/mediator/sign-out' && method === 'POST') {
@@ -337,7 +323,7 @@ async function api(db, request, response, path, body) {
   const route = path.match(/^\/api\/(developer|mediator)\/projects\/([a-f0-9-]+)\/(layout|password|rows)(?:\/([a-f0-9-]+))?$/);
   if (!route) fail(404, 'This action is unavailable.');
   const [, role, projectId, action, rowId] = route;
-  const owner = role === 'developer' ? await developer(db, request) : null;
+  const owner = role === 'developer' ? await googleAccount(db, request) : null;
   const project = role === 'developer' ? await getProject(db, projectId) : await mediatorProject(db, request, projectId);
   if (!project || project.id !== projectId || (owner && project.owner !== owner)) {
     fail(404, 'Project not found.');

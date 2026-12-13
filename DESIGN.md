@@ -55,3 +55,7 @@ Use short content entrances and interaction transitions. A small signal travels 
 ## Responsive behavior
 
 Stack the public hero and feature panels on small screens. Keep the theme switch available on every screen. Focus mobile authentication on the form. Convert workspace navigation into a drawer, show summary metrics in two columns, and keep table scrolling local to its container.
+
+## Google-first entry
+
+Use one public Sign in / Get started route. The sign-in page contains one Google action and a short three-step explanation. Show Developer and Mediator choices only after a verified Google session. Keep role-specific create and join actions together with saved workspaces. Place older-account recovery inside the authenticated dashboard.

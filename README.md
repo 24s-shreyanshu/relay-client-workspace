@@ -1,40 +1,33 @@
 # ScopeGivi
 
-ScopeGivi gives developers and mediators a shared client table. Developers create an account at `/developer` to manage projects, choose the table layout, and set mediator passwords. Mediators sign in at `/mediator` with their project ID and password and can update client records. The public homepage keeps client information behind sign-in. At `/workspaces`, one personal account lists owned developer projects and joined mediator workspaces across devices.
-
-If you created projects before developer accounts were introduced, create your account in the same browser and on the same site so ScopeGivi can attach those projects to your account.
+ScopeGivi gives developers and mediators a private shared client workspace. Everyone signs in with Google at `/workspaces` first, then chooses Developer or Mediator. Developers create projects and configure client tables. Mediators join with the project ID and password shared by a developer. Both roles can return to their saved workspaces from the same account.
 
 ## Run locally
 
-Use Node.js 24 and run:
+Use Node.js 24, run `npm ci`, configure the four Firebase variables described in [Firebase setup](docs/FIREBASE_SETUP.md), and run `npm start`.
 
-```sh
-npm ci
-npm start
-```
+Local development uses SQLite in `work/`. Set `DATABASE_URL` for PostgreSQL. Production uses the connected private Vercel Blob store unless a PostgreSQL URL is configured.
 
-Open `http://localhost:3000`. Local development uses SQLite by default and keeps the database in `work/`. Set `DATABASE_URL` to use PostgreSQL locally.
+## Authentication and existing workspaces
 
-## Deploy on Vercel
+Google sign-in is the only public entry. A server-side session must carry verified Google sign-in proof before any project data, role workspace, or recovery action is available. Choosing Developer or Mediator does not grant access to another person's project.
 
-1. Import this GitHub repository as a Vercel project or deploy its source files directly. Use Node.js 24.
-2. Connect a **private Vercel Blob** store to the project in Production for a small shared workspace, or set `DATABASE_URL` to a managed PostgreSQL connection string. Vercel injects the Blob connection automatically. The Blob backend stores one SQLite snapshot and uses conditional writes for concurrent updates. For larger workspaces, use a pooled PostgreSQL connection. ScopeGivi creates the tables on the first API request.
-3. Deploy to Production. Open the assigned Vercel domain, create a developer account, and use **New project** to test a developer workspace. Open **Mediator** in a separate browser session to test the invitation.
+Existing Google-linked accounts retain their original workspace ownership. An active, unlinked legacy account session can be upgraded by verified Google sign-in. After Google sign-in, older username-based accounts can also be recovered using Recover existing workspaces. Recovery requires the previous password and transfers project ownership and saved memberships without changing client records. Accounts already connected to a sign-in identity cannot be recovered into another account. No account matching is done by email alone.
 
-A new developer account starts with an empty workspace. A mediator's invitation grants access to one project and can be revoked by changing that project's password.
+Compatibility password-session endpoints can prove a legacy account for linking, but those sessions cannot access project data without Google verification. Mediator project passwords are invitation credentials used after Google sign-in.
 
-## Personal accounts and workspace history
+## Deployment
 
-Existing developer accounts also work at `/workspaces`. Mediators can create a personal ScopeGivi account, join each project once with its project ID and password, and return through the same account. Access remains checked on the server. Project password rotation revokes saved mediator memberships and active project sessions.
+Deploy this repository to the existing Vercel project using Node.js 24. Keep the private Blob connection or configure pooled PostgreSQL. The application initializes its additive database schema on the first request. Keep the existing storage and cookie identifiers when upgrading to preserve data and preferences.
 
-Google and verified phone sign-in are implemented using Firebase Authentication, with server-side signature, audience, issuer, sign-in-age, account-status, and revocation checks. They require Firebase configuration before their buttons appear. Existing accounts can connect new sign-in identities from the workspace dashboard. Accounts are never merged solely by matching email.
+## Client records
 
-Follow [Firebase setup](docs/FIREBASE_SETUP.md) to activate the providers. No service-account private key is required.
+Developers configure field names and types. Each Status field has an in-table dropdown with New, In progress, Awaiting review, and Completed. Updates retain the other client fields and use schema and row versions to protect against conflicting edits. Changing a project password revokes mediator memberships and prior invitation sessions.
 
 ## Tests
 
-Run `npm test` with Node.js 24. Tests use an isolated local database and controlled identity-provider responses. Real Google consent and SMS delivery require a configured Firebase project and a final integration check.
+Run `npm test`. Tests use isolated SQLite databases and signed test identities against a controlled provider fixture. No production sign-in bypass is included. Real Google consent requires a configured Firebase project and user interaction.
 
-## ScopeGivi branding
+## Branding
 
-The site uses a shared SG monogram, ScopeGivi wordmark, SVG/ICO favicon, and a 2.9-second startup film at `/scopegivi-intro.mp4`. The film plays once per tab on the homepage, supports skipping, and is omitted for reduced-motion preferences. Existing session, database, and preference identifiers remain compatible with the original installation.
+The site uses the ScopeGivi SG monogram, SVG/ICO favicon, and a 2.9-second startup film. The intro plays once per tab, supports skipping, and respects reduced-motion preferences.
