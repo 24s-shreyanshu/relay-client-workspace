@@ -58,6 +58,7 @@ let toastTimer;
 let statusSavePending = false;
 let presenceTracker = null;
 let lastWorkspaceInput = Date.now();
+let controlState = null;
 const sharePasswords = new Map();
 
 function icon(name, size = 18) {
@@ -101,7 +102,7 @@ async function api(path, method = 'GET', body) {
   });
   const data = await response.json();
   if (!response.ok) {
-    if (data.code === 'edit_permission_required' && project) { project.canEdit = false;paintEditingPermission(); }
+    if (['edit_permission_required', 'edit_scope_required'].includes(data.code) && project) { project.canEdit = false;paintEditingPermission(); }
     if (data.code === 'session_expired' || data.code === 'google_signin_required' || data.code === 'authentication_required') {
       stopWorkspacePresence();
       project = null;
@@ -141,6 +142,7 @@ const navigation = [
   ['overview', 'grid', 'Overview'],
   ['clients', 'table', 'Client table'],
   ['access', 'lock', 'Project access'],
+  ['control', 'sliders', 'Control'],
 ];
 
 function sidebar() {
@@ -225,7 +227,7 @@ function table() {
     <div class="table-heading">
       <div><h2 id="records-title">Client records</h2><p>${count} ${count === 1 ? 'row' : 'rows'} <span>·</span> ${project.columns.length} ${project.columns.length === 1 ? 'column' : 'columns'}</p></div>
       ${isMediator ? '' : `<div class="table-actions">
-        <button class="button secondary" data-action="workspace-people">${icon('users', 17)} Manage mediators</button>
+        <button class="button secondary" data-action="control">${icon('sliders', 17)} Control</button>
         <button class="button secondary" data-action="layout">${icon('sliders', 17)} Edit table</button>
         <button class="button primary" data-action="add">${icon('plus', 18)} Add client</button>
       </div>`}
@@ -262,7 +264,7 @@ function renderRows() {
   const template = visible.map(row => `<tr>
     ${isMediator ? '' : `<td class="selection"><input type="checkbox" aria-label="Select ${escape(row.values[project.columns[0].id] || 'record')}" data-row-check="${row.id}" ${selected.has(row.id) ? 'checked' : ''}></td>`}
     ${project.columns.map((column, index) => rowCell(row, column, index)).join('')}
-    <td class="row-actions"><button class="icon-button row-edit" ${canEditRows() ? '' : 'disabled'} data-row-edit="${row.id}" aria-label="Edit ${escape(row.values[project.columns[0].id] || 'record')}" title="Edit record">${icon('pencil', 16)}</button></td>
+    <td class="row-actions"><button class="icon-button row-edit" ${canEditRow(row.id) ? '' : 'disabled'} data-row-edit="${row.id}" aria-label="Edit ${escape(row.values[project.columns[0].id] || 'record')}" title="Edit record">${icon('pencil', 16)}</button></td>
   </tr>`).join('');
   const empty = project.rows.length
     ? '<strong>No matching records</strong><p>Try a different search or status.</p>'
@@ -300,7 +302,7 @@ function rowCell(row, column, index) {
   if (!value && column.type !== 'status') return '<td class="missing-value">—</td>';
   if (column.type === 'status') {
     const name = row.values[project.columns[0].id] || 'client record';
-    return `<td><select class="inline-status" ${canEditRows() && !statusSavePending ? '' : 'disabled'} aria-label="${escape(column.name)} for ${escape(name)}" data-status-row="${row.id}" data-status-column="${column.id}"><option value="" ${!value ? 'selected' : ''}>Select status</option>${statuses.map(status => `<option value="${status}" ${status === value ? 'selected' : ''}>${status}</option>`).join('')}</select></td>`;
+    return `<td><select class="inline-status" ${canEditCell(row.id, column.id) && !statusSavePending ? '' : 'disabled'} aria-label="${escape(column.name)} for ${escape(name)}" data-status-row="${row.id}" data-status-column="${column.id}"><option value="" ${!value ? 'selected' : ''}>Select status</option>${statuses.map(status => `<option value="${status}" ${status === value ? 'selected' : ''}>${status}</option>`).join('')}</select></td>`;
   }
   if (column.type === 'date') {
     const date = new Date(value + 'T12:00:00');
@@ -339,6 +341,7 @@ function renderWorkspace() {
       <p>Set up a private client table and choose who can access it.</p>
       <button class="button primary" data-action="create">${icon('plus', 18)} New project</button>
     </section>`
+    : section === 'control' && !isMediator ? controlPage()
     : section === 'access' ? accessPage()
     : section === 'overview' ? hero() + stats() + table()
       : `<div class="page-heading"><h1>${escape(project.name)}</h1><p>Project ${escape(project.code)}${isMediator ? ' · Mediator workspace' : ''}</p></div>${table()}`;
@@ -347,20 +350,30 @@ function renderWorkspace() {
   </div>`;
   renderRows();
   ensureWorkspacePresence();
+  if (section === 'control' && !isMediator && project) loadControl(project.id);
 }
 
 function canEditRows() { return Boolean(project && (!isMediator || project.canEdit === true)); }
+function canEditRow(rowId) { return canEditRows() && (!isMediator || project.editableRowIds === null || !Array.isArray(project.editableRowIds) || project.editableRowIds.includes(rowId)); }
+function canEditCell(rowId, columnId) { return canEditRow(rowId) && (!isMediator || !Array.isArray(project.editableColumnIds) || project.editableColumnIds.includes(columnId)); }
 
 function paintEditingPermission() {
   const allowed = canEditRows();
   const banner = document.querySelector('#workspace-readonly');
-  if (banner) banner.hidden = allowed;
-  document.querySelectorAll('.row-edit, .inline-status').forEach(control => { control.disabled = !allowed || control.matches('.inline-status') && statusSavePending; });
+  if (banner) {
+    const limited = isMediator && allowed && (Array.isArray(project.editableColumnIds) && project.editableColumnIds.length < project.columns.length || Array.isArray(project.editableRowIds));
+    banner.hidden = allowed && !limited;
+    banner.innerHTML = icon('lock', 15) + (allowed ? 'Editing is limited to the rows and columns assigned by the developer.' : 'View only. The developer must allow editing before you can change client records or statuses.');
+  }
+  document.querySelectorAll('.row-edit').forEach(control => { control.disabled = !canEditRow(control.dataset.rowEdit); });
+  document.querySelectorAll('.inline-status').forEach(control => { control.disabled = !canEditCell(control.dataset.statusRow, control.dataset.statusColumn) || statusSavePending; });
   if (dialog.open && dialog.dataset.kind === 'client-record') {
     const submitButton = dialog.querySelector('[type="submit"]');
-    if (submitButton) submitButton.disabled = !allowed || submitButton.getAttribute('aria-busy') === 'true';
+    const rowAllowed = canEditRow(dialog.dataset.rowId);
+    if (submitButton) submitButton.disabled = !rowAllowed || submitButton.getAttribute('aria-busy') === 'true';
+    dialog.querySelectorAll('[data-edit-column]').forEach(control => { control.disabled = !canEditCell(dialog.dataset.rowId, control.dataset.editColumn); });
     const message = dialog.querySelector('.dialog-status');
-    if (message) { message.hidden = allowed;message.textContent = 'Editing permission was removed. Your changes have not been saved.'; }
+    if (message) { message.hidden = rowAllowed;message.textContent = 'Editing permission was removed. Your changes have not been saved.'; }
   }
 }
 
@@ -394,7 +407,7 @@ async function pollWorkspaceActivity(tracker) {
     const data = await api('workspaces/' + tracker.id + '/presence', 'POST', { tabId: tracker.tabId, sequence: ++tracker.sequence, active: Date.now() - lastWorkspaceInput < 120_000 });
     if (tracker !== presenceTracker || project?.id !== tracker.id) return;
     tracker.snapshot = data;tracker.checkedAt = Date.now();tracker.failed = false;
-    project.canEdit = data.canEdit;
+    project.canEdit = data.canEdit;project.editableColumnIds = data.editableColumnIds;project.editableRowIds = data.editableRowIds;
     paintEditingPermission();paintWorkspaceActivity();
     if (dialog.open && dialog.dataset.kind === 'workspace-people' && !document.querySelector('[data-edit-saving]')) await loadWorkspacePeople(tracker.id);
   } catch (error) {
@@ -449,9 +462,9 @@ async function loadWorkspacePeople(id) {
     if (!dialog.open || dialog.dataset.kind !== 'workspace-people' || dialog.dataset.workspaceId !== id) return;
     document.querySelector('#workspace-people-content').innerHTML = `<div class="people-summary"><span><strong>${data.live}</strong> live</span><span><strong>${data.signedIn}</strong> signed in</span><span><strong>${data.people.length}</strong> members</span></div>
       <h3 class="people-heading">Mediator editing controls</h3><p class="field-hint">Every mediator starts with view-only access. Allow editing only for people you trust. Removing permission blocks new edits immediately.</p>
-      <ul class="workspace-people-list">${data.people.map(person => `<li><div class="person-info"><strong>${escape(person.name)}</strong>${person.email && person.name !== person.email ? `<small>${escape(person.email)}</small>` : ''}<span class="person-state ${person.live ? 'live' : ''}">${person.live ? '<i></i> Live' : person.signedIn ? 'Signed in · idle or away' : 'Signed out'} · ${person.role === 'developer' ? 'Developer' : 'Mediator'}</span></div>${person.role === 'developer' ? '<span class="person-owner">Workspace owner</span>' : `<button type="button" class="permission-switch" role="switch" aria-checked="${person.canEdit}" aria-label="Allow editing for ${escape(person.name)}" data-action="mediator-edit-access" data-member-id="${person.id}" data-allowed="${person.canEdit}"><span class="switch-track"><i></i></span><span>${person.canEdit ? 'Can edit' : 'View only'}</span></button>`}</li>`).join('')}</ul>${data.people.some(person => person.role === 'mediator') ? '' : '<p class="field-hint">No mediators have joined yet. Share the project ID and password, then allow editing here after they join.</p>'}
+      <ul class="workspace-people-list">${data.people.map(person => `<li><div class="person-info"><strong>${escape(person.name)}</strong>${person.email && person.name !== person.email ? `<small>${escape(person.email)}</small>` : ''}<span class="person-state ${person.live ? 'live' : ''}">${person.live ? '<i></i> Live' : person.signedIn ? 'Signed in · idle or away' : 'Signed out'} · ${person.role === 'developer' ? 'Developer' : 'Mediator'}</span></div>${person.role === 'developer' ? '<span class="person-owner">Workspace owner</span>' : `<div class="person-control-actions"><a class="button secondary" href="/developer?workspace=${encodeURIComponent(id)}&view=control&member=${encodeURIComponent(person.id)}">${icon('sliders', 14)} Control</a><button type="button" class="permission-switch" role="switch" aria-checked="${person.canEdit}" aria-label="Allow editing for ${escape(person.name)}" data-action="mediator-edit-access" data-member-id="${person.id}" data-allowed="${person.canEdit}"><span class="switch-track"><i></i></span><span>${person.canEdit ? 'Can edit' : 'View only'}</span></button></div>`}</li>`).join('')}</ul>${data.people.some(person => person.role === 'mediator') ? '' : '<p class="field-hint">No mediators have joined yet. Share the project ID and password, then allow editing here after they join.</p>'}
       <h3 class="people-heading">Recent changes</h3><p class="field-hint">Latest 50 entries, with up to 200 retained per workspace. History starts when this feature is enabled.</p>
-      ${data.changes.length ? `<ol class="workspace-history">${data.changes.map(change => `<li><strong title="${escape(change.actorEmail)}">${escape(change.actor)}</strong> ${change.kind === 'record_updated' ? `updated ${escape(change.label)}` : `${change.kind === 'edit_access_granted' ? 'allowed editing for' : 'removed editing for'} ${escape(change.label)}`}${change.actorEmail && change.actorEmail !== change.actor ? `<small class="change-author-email">${escape(change.actorEmail)}</small>` : ''}<time datetime="${new Date(change.createdAt).toISOString()}">${escape(new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(change.createdAt))}</time>${change.details.length ? `<details><summary>${change.details.length} field ${change.details.length === 1 ? 'change' : 'changes'}</summary>${change.details.map(field => `<div class="field-change"><strong>${escape(field.field)}</strong><span><del>${escape(field.before || 'Empty')}</del> → <ins>${escape(field.after || 'Empty')}</ins></span></div>`).join('')}</details>` : ''}</li>`).join('')}</ol>` : '<p class="history-empty">No recorded changes yet. Future client edits and permission changes will appear here.</p>'}`;
+      ${data.changes.length ? `<ol class="workspace-history">${data.changes.map(change => `<li><strong title="${escape(change.actorEmail)}">${escape(change.actor)}</strong> ${change.kind === 'record_updated' ? `updated ${escape(change.label)}` : `${change.kind === 'edit_scope_changed' ? 'changed Control for' : change.kind === 'edit_access_granted' ? 'allowed editing for' : 'removed editing for'} ${escape(change.label)}`}${change.actorEmail && change.actorEmail !== change.actor ? `<small class="change-author-email">${escape(change.actorEmail)}</small>` : ''}<time datetime="${new Date(change.createdAt).toISOString()}">${escape(new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(change.createdAt))}</time>${change.details.length ? `<details><summary>${change.details.length} field ${change.details.length === 1 ? 'change' : 'changes'}</summary>${change.details.map(field => `<div class="field-change"><strong>${escape(field.field)}</strong><span><del>${escape(field.before || 'Empty')}</del> → <ins>${escape(field.after || 'Empty')}</ins></span></div>`).join('')}</details>` : ''}</li>`).join('')}</ol>` : '<p class="history-empty">No recorded changes yet. Future client edits and permission changes will appear here.</p>'}`;
   } catch (error) {
     if (dialog.open && dialog.dataset.kind === 'workspace-people') document.querySelector('#workspace-people-content').textContent = error.message;
   }
@@ -467,6 +480,100 @@ async function toggleMediatorEditing(button) {
     dialog.querySelector(`[data-member-id="${memberId}"]`)?.focus();
     notify('Mediator editing permission updated.');
   } catch (error) { notify(error.message);button.disabled = false;delete button.dataset.editSaving; }
+}
+
+function navigateWorkspaceSection(next) {
+  section = next;
+  if (isDeveloper && project) history.replaceState(null, '', '/developer?workspace=' + encodeURIComponent(project.id) + '&view=' + encodeURIComponent(next));
+  renderWorkspace();
+}
+
+function controlPage() {
+  return `<section class="control-page"><div class="control-page-heading"><div><p class="eyebrow">WORKSPACE PERMISSIONS</p><h1>Control</h1><p>Choose the columns and rows each mediator can change in ${escape(project.name)}. These settings control editing; client records remain visible.</p></div><div class="control-page-tools"><button class="button secondary" data-action="workspace-people">${icon('users', 16)} Activity & people</button><button class="button secondary" data-action="refresh-control">${icon('clock', 16)} Refresh</button></div></div><div id="control-content" aria-live="polite"><p class="control-loading">Loading mediator controls…</p></div></section>`;
+}
+
+async function loadControl(projectId) {
+  const request = {};
+  controlState = { request, projectId, drafts: new Map(), busy: false };
+  try {
+    const data = await api('workspaces/' + projectId + '/control');
+    if (controlState?.request !== request || project?.id !== projectId || section !== 'control') return;
+    controlState.data = data;
+    if (!data.people.length) {
+      document.querySelector('#control-content').innerHTML = `<div class="control-empty">${icon('users', 28)}<h2>No mediators yet</h2><p>Share this workspace’s project ID and password. When a mediator joins, choose their editable rows and columns here.</p><button class="button primary" data-action="share">${icon('link', 16)} Share project</button></div>`;
+      return;
+    }
+    const requested = new URLSearchParams(location.search).get('member');
+    renderControlMember(data.people.some(person => person.id === requested) ? requested : data.people[0].id);
+  } catch (error) {
+    if (controlState?.request === request && document.querySelector('#control-content')) document.querySelector('#control-content').textContent = error.message;
+  }
+}
+
+function renderControlMember(memberId) {
+  const state = controlState;
+  if (!state?.data || state.busy) return;
+  const person = state.data.people.find(person => person.id === memberId);
+  if (!person) return;
+  state.memberId = memberId;
+  let draft = state.drafts.get(memberId);
+  if (!draft) { draft = { ...person, columnIds: new Set(person.columnIds), rowIds: new Set(person.rowIds), dirty: false };state.drafts.set(memberId, draft); }
+  const { data } = state;
+  const region = document.querySelector('#control-content');
+  region.innerHTML = `<div class="control-layout"><aside class="control-members" aria-label="Choose mediator"><h2>Mediators <span>${data.people.length}</span></h2>${data.people.map(member => `<button type="button" class="control-member ${member.id === memberId ? 'selected' : ''}" data-control-member="${member.id}" aria-pressed="${member.id === memberId}"><strong>${escape(member.name)}</strong><small>${escape(member.email)}</small><span>${member.enabled ? 'Editing enabled' : 'View only'}${state.drafts.get(member.id)?.dirty ? ' · Unsaved' : ''}</span></button>`).join('')}</aside>
+    <form id="control-form" class="control-editor"><div class="control-editor-heading"><div><h2>${escape(person.name)}</h2><p>${escape(person.email)}</p></div><span class="control-state" id="control-state">${draft.dirty ? 'Unsaved changes' : 'Saved permissions'}</span></div>
+      <label class="control-enable"><input type="checkbox" name="enabled" ${draft.enabled ? 'checked' : ''}><span><strong>Allow this mediator to edit</strong><small>Turn off to make every record view-only without clearing your selections.</small></span></label>
+      <fieldset class="control-fieldset"><legend>Editable columns</legend><p>Select the fields this mediator can update. New columns stay locked until you select them.</p><div class="control-selection-tools"><span id="control-column-count"></span><button type="button" data-control-select="columns-all">Select all</button><button type="button" data-control-select="columns-none">Clear</button></div><div class="control-columns">${data.columns.map(column => `<label class="control-check"><input type="checkbox" name="columnIds" value="${column.id}" ${draft.columnIds.has(column.id) ? 'checked' : ''}><span><strong>${escape(column.name)}</strong><small>${escape(types[column.type] || column.type)}</small></span></label>`).join('')}</div></fieldset>
+      <fieldset class="control-fieldset"><legend>Editable rows</legend><p>Restrict this mediator to specific clients, or allow every row.</p><div class="control-row-modes"><label><input type="radio" name="rowMode" value="all" ${draft.rowMode === 'all' ? 'checked' : ''}> All rows, including new rows</label><label><input type="radio" name="rowMode" value="selected" ${draft.rowMode === 'selected' ? 'checked' : ''}> Only selected rows</label></div><div id="control-row-picker" ${draft.rowMode === 'all' ? 'hidden' : ''}><label class="search control-row-search">${icon('search', 16)}<input type="search" id="control-row-search" placeholder="Find a client or row number" aria-label="Find rows to assign"></label><div class="control-selection-tools"><span id="control-row-count"></span><button type="button" data-control-select="rows-all">Select all rows</button><button type="button" data-control-select="rows-none">Clear</button></div><div class="control-rows" tabindex="0" role="group" aria-label="Rows available for editing">${data.rows.map(row => `<label class="control-check" data-control-row-label><input type="checkbox" name="rowIds" value="${row.id}" ${draft.rowIds.has(row.id) ? 'checked' : ''}><span><small>ROW ${row.index}</small><strong>${escape(row.label)}</strong></span></label>`).join('') || '<p class="field-hint">No client rows yet. Add clients before assigning specific rows.</p>'}</div><p id="control-row-no-match" class="field-hint" hidden>No matching rows.</p></div></fieldset>
+      <div class="control-save"><div><p id="control-summary"></p><p id="control-feedback" role="status" hidden></p></div><button class="button primary" type="submit">${icon('shield', 16)} Save control</button></div>
+    </form></div>`;
+  region.querySelectorAll('[data-control-member]').forEach(button => button.addEventListener('click', () => renderControlMember(button.dataset.controlMember)));
+  const form = document.querySelector('#control-form');
+  form.addEventListener('change', () => {
+    draft.enabled = form.elements.enabled.checked;
+    draft.columnIds = new Set([...form.querySelectorAll('[name="columnIds"]:checked')].map(input => input.value));
+    draft.rowIds = new Set([...form.querySelectorAll('[name="rowIds"]:checked')].map(input => input.value));
+    draft.rowMode = form.elements.rowMode.value;draft.dirty = true;paintControlSummary();
+  });
+  form.querySelectorAll('[data-control-select]').forEach(button => button.addEventListener('click', () => {
+    const [kind, select] = button.dataset.controlSelect.split('-');
+    form.querySelectorAll(`[name="${kind === 'columns' ? 'columnIds' : 'rowIds'}"]`).forEach(input => { input.checked = select === 'all'; });
+    form.dispatchEvent(new Event('change'));
+  }));
+  document.querySelector('#control-row-search').addEventListener('input', event => {
+    const query = event.target.value.trim().toLowerCase();let visible = 0;
+    form.querySelectorAll('[data-control-row-label]').forEach(label => { label.hidden = !label.textContent.toLowerCase().includes(query);if (!label.hidden) visible++; });
+    document.querySelector('#control-row-no-match').hidden = visible > 0;
+  });
+  form.addEventListener('submit', event => { event.preventDefault();saveControl(form, state, draft); });
+  paintControlSummary();
+}
+
+function paintControlSummary() {
+  const state = controlState;const draft = state?.drafts.get(state.memberId);
+  if (!draft || !document.querySelector('#control-form')) return;
+  document.querySelector('#control-column-count').textContent = `${draft.columnIds.size} of ${state.data.columns.length} columns selected`;
+  document.querySelector('#control-row-count').textContent = `${draft.rowIds.size} of ${state.data.rows.length} rows selected`;
+  document.querySelector('#control-row-picker').hidden = draft.rowMode === 'all';
+  document.querySelector('#control-state').textContent = draft.dirty ? 'Unsaved changes' : 'Saved permissions';
+  document.querySelector('#control-summary').textContent = draft.enabled ? `${draft.columnIds.size} editable columns · ${draft.rowMode === 'all' ? 'all rows' : draft.rowIds.size + (draft.rowIds.size === 1 ? ' selected row' : ' selected rows')}` : 'View only · no client edits allowed';
+}
+
+async function saveControl(form, state, draft) {
+  if (state.busy) return;
+  const feedback = form.querySelector('#control-feedback');feedback.hidden = true;
+  if (draft.enabled && (!draft.columnIds.size || draft.rowMode === 'selected' && !draft.rowIds.size)) { feedback.textContent = 'Select at least one column and one row before allowing editing.';feedback.hidden = false;return; }
+  state.busy = true;
+  const controls = [...document.querySelectorAll('#control-content button, #control-content input')];controls.forEach(input => { input.disabled = true; });
+  try {
+    const saved = await api('workspaces/' + state.projectId + '/control/' + draft.id, 'PUT', { enabled: draft.enabled, columnIds: [...draft.columnIds], rowMode: draft.rowMode, rowIds: draft.rowMode === 'all' ? [] : [...draft.rowIds], expectedRevision: draft.revision, schemaVersion: state.data.schemaVersion, rowsVersion: state.data.rowsVersion });
+    if (controlState !== state || section !== 'control') return;
+    state.data.people = state.data.people.map(person => person.id === saved.id ? saved : person);
+    state.drafts.delete(saved.id);state.busy = false;renderControlMember(saved.id);
+    const message = document.querySelector('#control-feedback');message.textContent = 'Control saved. The mediator can edit only the assigned rows and columns.';message.hidden = false;
+  } catch (error) {
+    if (controlState === state && feedback.isConnected) { feedback.textContent = error.message;feedback.hidden = false; }
+  } finally { state.busy = false;controls.forEach(input => { input.disabled = false; }); }
 }
 
 function inputPassword(label, autocomplete, minimum = 8) {
@@ -770,11 +877,11 @@ function workspaceCard(item) {
       <div class="workspace-card-actions"><button class="icon-button workspace-menu-toggle" type="button" data-action="workspace-menu" aria-label="Actions for ${escape(item.name)}" aria-haspopup="menu" aria-expanded="false" aria-controls="${id}">${icon('more', 20)}</button>
         <div class="workspace-menu" id="${id}" role="menu" aria-label="Actions for ${escape(item.name)}" hidden>
           <a role="menuitem" tabindex="-1" href="${url}&view=clients">${icon('pencil', 16)} Edit client records</a>
-          ${owner ? `<a role="menuitem" tabindex="-1" href="${url}&edit=table">${icon('table', 16)} Edit table</a><button role="menuitem" tabindex="-1" type="button" data-action="rename-workspace" data-workspace-id="${item.id}">${icon('pencil', 16)} Rename workspace</button><button role="menuitem" tabindex="-1" class="workspace-menu-danger" type="button" data-action="delete-workspace" data-workspace-id="${item.id}">${icon('trash', 16)} Delete workspace</button>` : `<button role="menuitem" tabindex="-1" class="workspace-menu-danger" type="button" data-action="leave-workspace" data-workspace-id="${item.id}">${icon('logout', 16)} Remove workspace</button>`}
+          ${owner ? `<a role="menuitem" tabindex="-1" href="${url}&view=control">${icon('sliders', 16)} Control</a><a role="menuitem" tabindex="-1" href="${url}&edit=table">${icon('table', 16)} Edit table</a><button role="menuitem" tabindex="-1" type="button" data-action="rename-workspace" data-workspace-id="${item.id}">${icon('pencil', 16)} Rename workspace</button><button role="menuitem" tabindex="-1" class="workspace-menu-danger" type="button" data-action="delete-workspace" data-workspace-id="${item.id}">${icon('trash', 16)} Delete workspace</button>` : `<button role="menuitem" tabindex="-1" class="workspace-menu-danger" type="button" data-action="leave-workspace" data-workspace-id="${item.id}">${icon('logout', 16)} Remove workspace</button>`}
         </div>
       </div>
     </div><p class="eyebrow">${escape(item.code)}</p><h2><a class="workspace-card-link" href="${url}">${escape(item.name)}</a></h2>
-    <div class="workspace-card-bottom"><span>${item.recordCount} client ${item.recordCount === 1 ? 'record' : 'records'}</span><span>Open workspace ${icon('external', 15)}</span></div>
+    <div class="workspace-card-bottom"><span>${item.recordCount} client ${item.recordCount === 1 ? 'record' : 'records'}</span>${owner ? `<a class="workspace-card-control button secondary" href="${url}&view=control" aria-label="Control ${escape(item.name)}">${icon('sliders', 14)} Control</a>` : ''}<span>Open workspace ${icon('external', 15)}</span></div>
   </article>`;
 }
 
@@ -909,7 +1016,7 @@ async function submit(form, task) {
     errorMessage.hidden = false;
   } finally {
     button.removeAttribute('aria-busy');
-    button.disabled = form.id === 'dialog-form' && dialog.dataset.kind === 'client-record' && !canEditRows();
+    button.disabled = form.id === 'dialog-form' && dialog.dataset.kind === 'client-record' && !canEditRow(dialog.dataset.rowId);
   }
 }
 
@@ -1024,22 +1131,24 @@ function layoutDialog() {
 }
 
 function recordDialog(row) {
-  if (!canEditRows()) { notify('This workspace is view-only. Ask the developer to allow editing.');return; }
+  if (!canEditRow(row?.id)) { notify('This row is view-only. Ask the developer to update Control.');return; }
   const original = project;
   const fields = original.columns.map(column => {
     const value = row?.values[column.id] || '';
     const name = 'field-' + column.id;
-    const label = `<label class="field" for="${name}">${escape(column.name)}</label>`;
+    const editable = !row || canEditCell(row.id, column.id);
+    const attributes = `data-edit-column="${column.id}" ${editable ? '' : 'disabled'}`;
+    const label = `<label class="field" for="${name}">${escape(column.name)}${editable ? '' : '<span class="field-locked">View only</span>'}</label>`;
     if (column.type === 'status') {
-      return label + `<select class="input" id="${name}" name="${name}"><option value="">Select a status</option>
+      return label + `<select class="input" id="${name}" name="${name}" ${attributes}><option value="">Select a status</option>
         ${statuses.map(status => `<option ${value === status ? 'selected' : ''}>${status}</option>`).join('')}</select>`;
     }
     const type = column.type === 'phone' ? 'tel' : column.type;
-    return label + `<input id="${name}" class="input" type="${type}" name="${name}" maxlength="500" value="${escape(value)}">`;
+    return label + `<input id="${name}" class="input" type="${type}" name="${name}" maxlength="500" value="${escape(value)}" ${attributes}>`;
   }).join('');
   openDialog(row ? 'Edit client record' : 'Add a client', '', fields, row ? 'Save changes' : 'Add client', async form => {
-    const values = Object.fromEntries(original.columns.map(column => [column.id, form.elements['field-' + column.id].value]));
-    if (!Object.values(values).some(value => value.trim())) throw new Error('Fill in at least one client field.');
+    const values = Object.fromEntries(original.columns.filter(column => !row || canEditCell(row.id, column.id)).map(column => [column.id, form.elements['field-' + column.id].value]));
+    if (!Object.values({ ...row?.values, ...values }).some(value => value.trim())) throw new Error('Fill in at least one client field.');
     const next = await api(routeKey() + '/rows' + (row ? '/' + row.id : ''), row ? 'PATCH' : 'POST', {
       schemaVersion: original.schemaVersion,
       rowVersion: row?.version || 0,
@@ -1054,7 +1163,7 @@ function recordDialog(row) {
     renderWorkspace();
     notify(row ? 'Client record saved.' : 'Client added.');
   });
-  dialog.dataset.kind = 'client-record';
+  dialog.dataset.kind = 'client-record';dialog.dataset.rowId = row?.id || '';
 }
 
 function bulkDelete() {
@@ -1099,6 +1208,8 @@ function setNavigation(open) {
 const actions = {
   'account-login': () => renderAccountLogin(),
   'recover-workspaces': recoverWorkspaces,
+  control: () => navigateWorkspaceSection('control'),
+  'refresh-control': () => { controlState = null;loadControl(project.id); },
   'workspace-people': openWorkspacePeople,
   'mediator-edit-access': toggleMediatorEditing,
   'workspace-menu': toggleWorkspaceMenu,
@@ -1159,9 +1270,7 @@ document.addEventListener('click', event => {
   if (!button) return;
   if (button.dataset.action) return actions[button.dataset.action]?.(button);
   if (button.dataset.section) {
-    section = button.dataset.section;
-    if (section === 'clients' && project.rows.length === 0) resetTable();
-    renderWorkspace();
+    navigateWorkspaceSection(button.dataset.section);
   }
   if (button.dataset.project && button.dataset.project !== project?.id) {
     project = projects.find(item => item.id === button.dataset.project);
@@ -1184,7 +1293,7 @@ document.addEventListener('input', event => {
 document.addEventListener('change', async event => {
   const input = event.target;
   if (input.dataset.statusRow) {
-    if (statusSavePending || !canEditRows()) return;
+    if (statusSavePending || !canEditCell(input.dataset.statusRow, input.dataset.statusColumn)) return;
     const row = project.rows.find(item => item.id === input.dataset.statusRow);
     if (!row) return;
     statusSavePending = true;
@@ -1246,7 +1355,8 @@ async function boot() {
       if (!workspaceId && params.get('create') !== '1') { location.replace('/workspaces'); return; }
       await loadDeveloperWorkspace();
     }
-    if (params.get('view') === 'clients' || params.get('edit') === 'table') section = 'clients';
+    if (isDeveloper && ['overview', 'clients', 'access', 'control'].includes(params.get('view'))) section = params.get('view');
+    if (isMediator || params.get('edit') === 'table') section = 'clients';
     renderWorkspace();
     if (isDeveloper && params.get('edit') === 'table') layoutDialog();
     if (isDeveloper && params.get('create') === '1') createDialog();

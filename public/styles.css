@@ -699,3 +699,63 @@ dialog[data-kind='workspace-people'] { width: min(730px, calc(100% - 28px)); }
 dialog[data-kind='workspace-people'] .dialog-heading { position: sticky; top: 0; z-index: 2; background: var(--surface); }
 dialog[data-kind='workspace-people'] .dialog-footer { position: sticky; bottom: 0; z-index: 2; background: var(--surface); }
 .change-author-email { display: block; font-size: 10px; color: var(--muted); }
+
+/* Row and column editing assignments. */
+.workspace-card-control { position: relative; z-index: 2; min-height: 30px; padding: 5px 8px; font-size: 10px; }
+.workspace-card-bottom .workspace-card-control + span { margin-left: auto; }
+.field-locked { float: right; color: var(--muted); font-size: 10px; font-weight: 400; }
+.input:disabled { opacity: .6; cursor: not-allowed; }
+.person-control-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.person-control-actions > .button { padding: 7px 9px; min-height: 33px; font-size: 11px; }
+.control-page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
+.control-page-heading h1 { font-size: 36px; letter-spacing: -1px; margin: 10px 0; }
+.control-page-heading p:not(.eyebrow) { color: var(--muted); font-size: 12px; line-height: 1.8; max-width: 75ch; }
+.control-page-tools { display: flex; align-items: center; gap: 9px; flex-shrink: 0; padding-top: 12px; }
+.control-page-tools .button { font-size: 11px; }
+.control-layout { display: grid; grid-template-columns: 225px minmax(0,1fr); gap: 22px; align-items: start; }
+.control-members, .control-editor { border: 1px solid var(--strong-line); border-radius: 4px; background: var(--surface); min-width: 0; }
+.control-members { padding: 13px; }
+.control-members h2 { padding: 5px 7px 15px; font-size: 14px; }
+.control-members h2 span { color: var(--muted); font-size: 11px; margin-left: 7px; font-weight: 400; }
+.control-member { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; gap: 7px; padding: 13px 10px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ink); overflow-wrap: anywhere; }
+.control-member strong { font-size: 12px; }
+.control-member small { color: var(--muted); font-size: 10px; }
+.control-member span { color: var(--muted); font-size: 10px; }
+.control-member.selected { border-color: var(--strong-line); background: var(--accent-wash); }
+.control-editor { padding: 24px; }
+.control-editor-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.control-editor-heading h2 { font-size: 20px; overflow-wrap: anywhere; }
+.control-editor-heading p { font-size: 11px; margin-top: 6px; color: var(--muted); overflow-wrap: anywhere; }
+.control-state { font-family: var(--font-mono,monospace); font-size: 9px; color: var(--muted); text-align: right; line-height: 1.6; }
+.control-enable { display: flex; align-items: flex-start; gap: 12px; margin: 22px 0 27px; cursor: pointer; }
+.control-enable input { margin-top: 3px; flex-shrink: 0; }
+.control-enable span { display: grid; gap: 7px; }
+.control-enable strong { font-size: 13px; }
+.control-enable small { color: var(--muted); font-size: 11px; line-height: 1.7; }
+.control-fieldset { border: 0; padding: 0; margin: 25px 0; min-width: 0; }
+.control-fieldset legend { font-size: 16px; font-weight: 650; margin-bottom: 9px; }
+.control-fieldset > p { color: var(--muted); font-size: 11px; line-height: 1.7; }
+.control-selection-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 15px 0 10px; font-size: 10px; }
+.control-selection-tools span { margin-right: auto; color: var(--muted); }
+.control-selection-tools button { border: 0; background: transparent; color: var(--accent); padding: 6px 0; font: inherit; cursor: pointer; }
+.control-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.control-check { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; min-width: 0; }
+.control-check:has(input:checked) { border-color: var(--strong-line); background: var(--accent-wash); }
+.control-check input { flex-shrink: 0; }
+.control-check span { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.control-check strong { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.control-check small { color: var(--muted); font-size: 9px; }
+.control-row-modes { display: flex; flex-direction: column; gap: 14px; margin: 18px 0 20px; font-size: 12px; }
+.control-row-modes label { display: flex; align-items: center; gap: 10px; }
+.control-row-search { width: 100%; max-width: 100%; }
+.control-rows { display: grid; gap: 7px; max-height: 320px; overflow-y: auto; padding: 2px; overscroll-behavior: contain; }
+.control-save { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+#control-summary { color: var(--muted); font-size: 11px; line-height: 1.7; }
+#control-feedback { color: var(--ink); font-size: 12px; line-height: 1.7; margin-top: 8px; }
+.control-save .button { flex-shrink: 0; }
+.control-empty { display: flex; align-items: center; flex-direction: column; gap: 18px; padding: 45px 25px; text-align: center; border: 1px solid var(--line); background: var(--surface); border-radius: 4px; }
+.control-empty h2 { font-size: 22px; }
+.control-empty p, .control-loading { max-width: 65ch; color: var(--muted); font-size: 12px; line-height: 1.8; }
+@media (max-width: 1100px) { .control-layout { grid-template-columns: 190px minmax(0,1fr); gap: 15px; } .control-editor { padding: 20px; } .control-page-heading { flex-direction: column; gap: 10px; } }
+@media (max-width: 700px) { .control-layout { grid-template-columns: 1fr; } .control-members { display: flex; flex-wrap: wrap; gap: 8px; } .control-members h2 { width: 100%; padding-bottom: 2px; } .control-member { flex: 1 1 190px; } .control-page-heading h1 { font-size: 31px; } .control-page-tools { flex-wrap: wrap; } .control-editor { padding: 16px; } .control-save { flex-direction: column; align-items: stretch; gap: 15px; } }
+@media (max-width: 380px) { .control-columns { grid-template-columns: 1fr; } .control-editor-heading { gap: 10px; } }

@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { withDatabase } from './database.mjs';
 import { handleAccountApi, saveCurrentProject } from './accounts.mjs';
 import { identityConfig } from './identity.mjs';
-import { canEditProject, projectForAccount, recordWorkspaceChange, handleWorkspaceControls } from './workspace-controls.mjs';
+import { canEditProject, editAccessForAccount, projectForAccount, recordWorkspaceChange, handleWorkspaceControls } from './workspace-controls.mjs';
 
 const statuses = ['New', 'In progress', 'Awaiting review', 'Completed'];
 const fieldTypes = ['text', 'email', 'phone', 'date', 'status'];
@@ -353,9 +353,16 @@ async function api(db, request, response, path, body) {
       const row = data.rows.find(item => item.id === rowId);
       if (!row) fail(404, 'This client record is no longer in the table.');
       if (body.rowVersion !== (row.version || 0)) fail(409, 'Someone updated this record. Reload the workspace to see their changes.');
-      const values = cleanValues(body.values, data.columns);
+      let access;
+      if (role === 'mediator') {
+        access = await editAccessForAccount(db, project, actor);
+        if (access.editableRowIds !== null && !access.editableRowIds.includes(row.id)) fail(403, 'You cannot edit this row. Ask the developer to update Control.', 'edit_scope_required');
+        if (!body.values || typeof body.values !== 'object' || Array.isArray(body.values)) fail(400, 'Enter the client details.');
+      }
+      const values = cleanValues(role === 'mediator' ? { ...row.values, ...body.values } : body.values, data.columns);
       const changes = data.columns.filter(column => (row.values[column.id] || '') !== values[column.id])
         .map(column => ({ field: column.name, before: row.values[column.id] || '', after: values[column.id] }));
+      if (access && data.columns.some(column => (row.values[column.id] || '') !== values[column.id] && !access.editableColumnIds.includes(column.id))) fail(403, 'You cannot edit one of these columns. Ask the developer to update Control.', 'edit_scope_required');
       if (changes.length) await recordWorkspaceChange(db, project.id, actor, 'record_updated', row.values[data.columns[0].id] || 'Client record', changes);
       row.values = values;
       row.version = (row.version || 0) + 1;
@@ -370,7 +377,7 @@ async function api(db, request, response, path, body) {
     } else {
       fail(403, 'This action requires developer access.');
     }
-    return result(await updateData(db, project, data));
+    return result({ ...await updateData(db, project, data), ...await editAccessForAccount(db, { ...project, data: JSON.stringify(data) }, actor) });
   }
   fail(403, 'This action requires developer access.');
 }

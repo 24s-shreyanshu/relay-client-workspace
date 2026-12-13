@@ -49,6 +49,12 @@ const schema = `
     tab_id TEXT NOT NULL, last_seen BIGINT NOT NULL, last_active BIGINT NOT NULL, sequence BIGINT NOT NULL,
     PRIMARY KEY (token, project_id, tab_id)
   );
+  CREATE TABLE IF NOT EXISTS project_edit_controls (
+    owner TEXT NOT NULL, project_id TEXT NOT NULL, column_ids TEXT,
+    row_mode TEXT NOT NULL, row_ids TEXT NOT NULL, revision TEXT NOT NULL,
+    PRIMARY KEY (owner, project_id),
+    FOREIGN KEY (owner, project_id) REFERENCES project_members(owner, project_id) ON DELETE CASCADE
+  );
   CREATE INDEX IF NOT EXISTS workspace_presence_project ON workspace_presence (project_id);
   CREATE TABLE IF NOT EXISTS workspace_changes (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
