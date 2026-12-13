@@ -372,7 +372,7 @@ export default async function handleApi(request, response) {
     const rewrittenPath = url.pathname === '/api/relay' && url.searchParams.get('relayPath');
     const path = rewrittenPath ? '/api/' + rewrittenPath : url.pathname;
     const { method } = request;
-    if (!['GET', 'POST', 'PATCH', 'PUT'].includes(method)) fail(405, 'This action is unavailable.');
+    if (!['GET', 'POST', 'PATCH', 'PUT', 'DELETE'].includes(method)) fail(405, 'This action is unavailable.');
     if (method !== 'GET' && request.headers['sec-fetch-site'] === 'cross-site') fail(403, 'Open ScopeGivi to make this change.');
     if (method === 'GET' && path === '/api/developer/workspace' && !readCookie(request, developerCookie)) {
       fail(401, 'Sign in to your developer account.');

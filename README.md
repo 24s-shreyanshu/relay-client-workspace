@@ -31,3 +31,7 @@ Run `npm test`. Tests use isolated SQLite databases and signed test identities a
 ## Branding
 
 The site uses the ScopeGivi SG monogram, SVG/ICO favicon, and a 2.9-second startup film. The intro plays once per tab, supports skipping, and respects reduced-motion preferences.
+
+## Workspace card actions
+
+Each saved workspace has a three-dot menu. Developers can rename it, edit its table or client records, and permanently delete it after entering the project ID. Deletion removes its records and all mediator memberships. Mediators can edit client records or remove their own membership; removal leaves the shared project intact and they can rejoin with valid project credentials. All actions require Google authentication and server-side ownership or membership checks.

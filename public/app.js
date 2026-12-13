@@ -14,6 +14,7 @@ const iconPaths = {
   phone: '<path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a14 14 0 0 1-7-7l2-2-2-5Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   moon: '<path d="M20.5 13.2A8.5 8.5 0 0 1 10.8 3.5 8.5 8.5 0 1 0 20.5 13.2Z"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   grid: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.2"/>',
   table: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5v10"/>',
@@ -44,6 +45,7 @@ const iconPaths = {
   arrowLeft: '<path d="M19 12H5m6-6-6 6 6 6"/>',
 };
 
+let workspaceCards = [];
 let projects = [];
 let project = null;
 let section = isMediator ? 'clients' : 'overview';
@@ -584,6 +586,7 @@ function renderAccountLogin(register = false, message = '') {
 async function renderAccountWorkspaces() {
   const [account, data] = await Promise.all([api('account/session'), api('account/workspaces')]);
   if (!account.googleAuthenticated) return renderAccountLogin(false, 'Continue with Google to access your workspaces.');
+  workspaceCards = data.workspaces;
   const name = account.identities.find(identity => identity.display_name)?.display_name || account.identities.find(identity => identity.email)?.email || account.identities.find(identity => identity.phone)?.phone || account.username;
   app.innerHTML = `<main class="workspace-hub" id="main-content">
     <header class="hub-header"><a class="brand-home" href="/" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<button class="button secondary top-action" data-action="account-sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div></header>
@@ -602,7 +605,7 @@ async function renderAccountWorkspaces() {
   const paint = () => {
     const text = document.querySelector('#workspace-search').value.trim().toLowerCase();
     const visible = data.workspaces.filter(item => (filter === 'all' || item.role === filter) && (item.name + ' ' + item.code).toLowerCase().includes(text));
-    document.querySelector('#workspace-cards').innerHTML = visible.length ? visible.map(item => `<a class="workspace-card" href="/${item.role}?workspace=${encodeURIComponent(item.id)}"><div class="workspace-card-top"><span class="workspace-card-icon">${icon('folder', 21)}</span><span class="workspace-role ${item.role}">${item.role === 'developer' ? 'Developer' : 'Mediator'}</span></div><p class="eyebrow">${escape(item.code)}</p><h2>${escape(item.name)}</h2><div class="workspace-card-bottom"><span>${item.recordCount} client ${item.recordCount === 1 ? 'record' : 'records'}</span><span>Open workspace ${icon('external', 15)}</span></div></a>`).join('') : `<div class="hub-empty">${icon('folder', 29)}<h2>${data.workspaces.length ? 'No matching workspaces' : 'Your next project starts here.'}</h2><p>${data.workspaces.length ? 'Try a different search or filter.' : 'Choose Developer to create your first workspace, or Mediator to join an invitation.'}</p></div>`;
+    document.querySelector('#workspace-cards').innerHTML = visible.length ? visible.map(workspaceCard).join('') : `<div class="hub-empty">${icon('folder', 29)}<h2>${data.workspaces.length ? 'No matching workspaces' : 'Your next project starts here.'}</h2><p>${data.workspaces.length ? 'Try a different search or filter.' : 'Choose Developer to create your first workspace, or Mediator to join an invitation.'}</p></div>`;
     document.querySelector('#hub-count').textContent = `${visible.length} ${visible.length === 1 ? 'workspace' : 'workspaces'}${filter === 'all' && !text ? '' : ' shown'}`;
   };
   document.querySelector('#workspace-search').addEventListener('input', paint);
@@ -629,6 +632,99 @@ async function renderAccountWorkspaces() {
   paint();
   return account;
 }
+
+function workspaceCard(item) {
+  const url = `/${item.role}?workspace=${encodeURIComponent(item.id)}`;
+  const id = `workspace-menu-${item.id}`;
+  const owner = item.role === 'developer';
+  return `<article class="workspace-card">
+    <div class="workspace-card-top"><span class="workspace-card-icon">${icon('folder', 21)}</span><span class="workspace-role ${item.role}">${owner ? 'Developer' : 'Mediator'}</span>
+      <div class="workspace-card-actions"><button class="icon-button workspace-menu-toggle" type="button" data-action="workspace-menu" aria-label="Actions for ${escape(item.name)}" aria-haspopup="menu" aria-expanded="false" aria-controls="${id}">${icon('more', 20)}</button>
+        <div class="workspace-menu" id="${id}" role="menu" aria-label="Actions for ${escape(item.name)}" hidden>
+          <a role="menuitem" tabindex="-1" href="${url}&view=clients">${icon('pencil', 16)} Edit client records</a>
+          ${owner ? `<a role="menuitem" tabindex="-1" href="${url}&edit=table">${icon('table', 16)} Edit table</a><button role="menuitem" tabindex="-1" type="button" data-action="rename-workspace" data-workspace-id="${item.id}">${icon('pencil', 16)} Rename workspace</button><button role="menuitem" tabindex="-1" class="workspace-menu-danger" type="button" data-action="delete-workspace" data-workspace-id="${item.id}">${icon('trash', 16)} Delete workspace</button>` : `<button role="menuitem" tabindex="-1" class="workspace-menu-danger" type="button" data-action="leave-workspace" data-workspace-id="${item.id}">${icon('logout', 16)} Remove workspace</button>`}
+        </div>
+      </div>
+    </div><p class="eyebrow">${escape(item.code)}</p><h2><a class="workspace-card-link" href="${url}">${escape(item.name)}</a></h2>
+    <div class="workspace-card-bottom"><span>${item.recordCount} client ${item.recordCount === 1 ? 'record' : 'records'}</span><span>Open workspace ${icon('external', 15)}</span></div>
+  </article>`;
+}
+
+function closeWorkspaceMenus(restoreFocus = false) {
+  document.querySelectorAll('.workspace-menu:not([hidden])').forEach(menu => {
+    menu.hidden = true;
+    const toggle = menu.previousElementSibling;
+    toggle.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) toggle.focus();
+  });
+}
+
+function toggleWorkspaceMenu(button) {
+  const menu = document.getElementById(button.getAttribute('aria-controls'));
+  const open = menu.hidden;
+  closeWorkspaceMenus();
+  if (open) {
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    menu.querySelector('[role="menuitem"]').focus();
+  }
+}
+
+function renameWorkspace(button) {
+  const item = workspaceCards.find(item => item.id === button.dataset.workspaceId);
+  if (!item) return;
+  closeWorkspaceMenus(true);
+  openDialog('Rename workspace', 'The new name will appear for everyone in this workspace. The project ID stays the same.', `
+    <label class="field" for="workspace-name">Workspace name</label><input class="input" id="workspace-name" name="name" required maxlength="80" value="${escape(item.name)}" autofocus>`, 'Save changes', async form => {
+      await api('account/projects/' + item.id, 'PATCH', { name: new FormData(form).get('name'), expectedName: item.name });
+      dialog.close();await renderAccountWorkspaces();
+      document.querySelector(`[aria-controls="workspace-menu-${item.id}"]`)?.focus();
+      notify('Workspace renamed.');
+    });
+}
+
+function deleteWorkspace(button) {
+  const item = workspaceCards.find(item => item.id === button.dataset.workspaceId);
+  if (!item) return;
+  closeWorkspaceMenus(true);
+  openDialog('Delete workspace?', escape(`This permanently deletes “${item.name}”, its ${item.recordCount} client records, and access for every mediator. This cannot be undone.`), `
+    <p class="field-hint">Type <strong>${escape(item.code)}</strong> to confirm.</p><label class="field" for="delete-workspace-code">Project ID</label><input class="input" id="delete-workspace-code" name="confirmationCode" required autocomplete="off" spellcheck="false" autofocus>`, 'Delete workspace', async form => {
+      const confirmationCode = new FormData(form).get('confirmationCode');
+      if (confirmationCode !== item.code) throw new Error('Enter the project ID exactly as shown to confirm.');
+      await api('account/projects/' + item.id, 'DELETE', { confirmationCode });
+      if (localStorage.getItem('relay-project') === item.id) localStorage.removeItem('relay-project');
+      sharePasswords.delete(item.id);
+      dialog.close();await renderAccountWorkspaces();notify('Workspace deleted.');
+      document.querySelector('[data-action="choose-developer"]')?.focus();
+    }, { danger: true });
+}
+
+function leaveWorkspace(button) {
+  const item = workspaceCards.find(item => item.id === button.dataset.workspaceId);
+  if (!item) return;
+  closeWorkspaceMenus(true);
+  openDialog('Remove workspace?', escape(`Remove “${item.name}” from your workspaces? The developer’s workspace and client records stay intact. You can rejoin later with its project ID and password.`), '', 'Remove workspace', async () => {
+    await api('account/projects/' + item.id + '/membership', 'DELETE', {});
+    dialog.close();await renderAccountWorkspaces();notify('Workspace removed from your account.');
+    document.querySelector('[data-action="choose-mediator"]')?.focus();
+  }, { danger: true });
+}
+
+document.addEventListener('click', event => {
+  if (!event.target.closest('.workspace-card-actions')) closeWorkspaceMenus();
+});
+document.addEventListener('keydown', event => {
+  const openMenu = document.querySelector('.workspace-menu:not([hidden])');
+  if (!openMenu) return;
+  if (event.key === 'Escape') { event.preventDefault();closeWorkspaceMenus(true);return; }
+  if (event.key === 'Tab') { closeWorkspaceMenus(true);return; }
+  if (!event.target.closest('.workspace-menu') || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const items = [...openMenu.querySelectorAll('[role="menuitem"]')];
+  const index = items.indexOf(document.activeElement);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+  items[next].focus();
+});
 
 function joinWorkspace() {
   openDialog('Join a workspace', 'Enter the project credentials shared by your developer. This saves the workspace to your account.', `
@@ -870,6 +966,10 @@ function setNavigation(open) {
 const actions = {
   'account-login': () => renderAccountLogin(),
   'recover-workspaces': recoverWorkspaces,
+  'workspace-menu': toggleWorkspaceMenu,
+  'rename-workspace': renameWorkspace,
+  'delete-workspace': deleteWorkspace,
+  'leave-workspace': leaveWorkspace,
   'identity-google': googleLogin,
   'identity-phone': button => phoneLogin(button.dataset.mode),
   'join-workspace': joinWorkspace,
@@ -1011,7 +1111,9 @@ async function boot() {
       if (!workspaceId && params.get('create') !== '1') { location.replace('/workspaces'); return; }
       await loadDeveloperWorkspace();
     }
+    if (params.get('view') === 'clients' || params.get('edit') === 'table') section = 'clients';
     renderWorkspace();
+    if (isDeveloper && params.get('edit') === 'table') layoutDialog();
     if (isDeveloper && params.get('create') === '1') createDialog();
   } catch (error) {
     app.innerHTML = `<main class="error-page">${brand()}<h1>Couldn’t load your workspace</h1><p>${escape(error.message)}</p><a class="button primary" href="">Try again</a></main>`;

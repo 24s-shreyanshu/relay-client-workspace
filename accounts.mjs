@@ -109,10 +109,37 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
       ON CONFLICT (source_owner) DO NOTHING`, source.owner, owner, Date.now());
     return result({ recovered: projects.length + memberships.length });
   }
+  const membership = path.match(/^\/api\/account\/projects\/([a-f0-9-]+)\/membership$/);
+  if (membership && method === 'DELETE') {
+    const row = await memberProject(owner, membership[1]);
+    if (row.owner === owner) fail(403, 'Developers must use Delete workspace to remove a workspace they own.');
+    await db.run('DELETE FROM project_members WHERE owner = ? AND project_id = ?', owner, row.id);
+    // Do not let a legacy project cookie silently restore a removed membership.
+    const legacyToken = readCookie(request, 'relay_mediator');
+    if (legacyToken) await db.run('DELETE FROM mediator_sessions WHERE token = ? AND project_id = ?', legacyToken, row.id);
+    return result({});
+  }
   const match = path.match(/^\/api\/account\/projects\/([a-f0-9-]+)$/);
   if (match && method === 'GET') {
     const row = await memberProject(owner, match[1]);
     return result({ project: publicProject(row), role: row.owner === owner ? 'developer' : 'mediator' });
+  }
+  if (match && (method === 'PATCH' || method === 'DELETE')) {
+    const row = await memberProject(owner, match[1]);
+    if (row.owner !== owner) fail(403, 'Only the developer can rename or delete this shared workspace.');
+    if (method === 'PATCH') {
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!name || name.length > 80) fail(400, 'Enter a workspace name up to 80 characters.');
+      const data = JSON.parse(row.data);
+      if (body.expectedName !== data.name) fail(409, 'The workspace was renamed. Refresh the page and try again.');
+      await db.run('UPDATE projects SET data = ? WHERE id = ?', JSON.stringify({ ...data, name }), row.id);
+      return result({});
+    }
+    if (body.confirmationCode !== row.code) fail(400, 'Enter the project ID to confirm deletion.');
+    await db.run('DELETE FROM project_members WHERE project_id = ?', row.id);
+    await db.run('DELETE FROM mediator_sessions WHERE project_id = ?', row.id);
+    await db.run('DELETE FROM projects WHERE id = ?', row.id);
+    return result({});
   }
   fail(404, 'This action is unavailable.');
 }
