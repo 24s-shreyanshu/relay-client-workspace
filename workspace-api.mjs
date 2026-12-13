@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { withDatabase } from './database.mjs';
 import { handleAccountApi, saveCurrentProject } from './accounts.mjs';
 import { identityConfig } from './identity.mjs';
+import { canEditProject, projectForAccount, recordWorkspaceChange, handleWorkspaceControls } from './workspace-controls.mjs';
 
 const statuses = ['New', 'In progress', 'Awaiting review', 'Completed'];
 const fieldTypes = ['text', 'email', 'phone', 'date', 'status'];
@@ -206,7 +207,7 @@ async function mediatorProject(db, request, projectId) {
 async function updateData(db, project, data) {
   const serialized = JSON.stringify(data);
   await db.run('UPDATE projects SET data = ? WHERE id = ?', serialized, project.id);
-  return publicProject({ ...project, data: serialized });
+  return { ...publicProject({ ...project, data: serialized }), canEdit: true };
 }
 
 function cleanValues(input, columns) {
@@ -266,6 +267,8 @@ function compatibleFieldValue(value, type) {
 async function api(db, request, response, path, body) {
   const method = request.method;
 
+  if (path.startsWith('/api/workspaces/')) return handleWorkspaceControls(db, request, path, body, { googleAccount, readCookie, fail, result });
+
   if (path === '/api/account/register' && method === 'POST') return registerDeveloper(db, request, response, body);
   if (path === '/api/account/session' && method === 'POST') return signInDeveloper(db, request, response, body);
   if (path === '/api/account/sign-out' && method === 'POST') {
@@ -308,7 +311,10 @@ async function api(db, request, response, path, body) {
   }
 
   if (path === '/api/mediator/session') {
-    if (method === 'GET') return result(publicProject(await mediatorProject(db, request, new URL(request.url, 'http://localhost').searchParams.get('projectId'))));
+    if (method === 'GET') {
+      const row = await mediatorProject(db, request, new URL(request.url, 'http://localhost').searchParams.get('projectId'));
+      return result(await projectForAccount(db, row, await googleAccount(db, request), publicProject));
+    }
     if (method === 'POST') fail(401, 'Sign in with Google first, then join the workspace.', 'google_signin_required');
   }
 
@@ -323,7 +329,8 @@ async function api(db, request, response, path, body) {
   const route = path.match(/^\/api\/(developer|mediator)\/projects\/([a-f0-9-]+)\/(layout|password|rows)(?:\/([a-f0-9-]+))?$/);
   if (!route) fail(404, 'This action is unavailable.');
   const [, role, projectId, action, rowId] = route;
-  const owner = role === 'developer' ? await googleAccount(db, request) : null;
+  const actor = await googleAccount(db, request);
+  const owner = role === 'developer' ? actor : null;
   const project = role === 'developer' ? await getProject(db, projectId) : await mediatorProject(db, request, projectId);
   if (!project || project.id !== projectId || (owner && project.owner !== owner)) {
     fail(404, 'Project not found.');
@@ -339,13 +346,18 @@ async function api(db, request, response, path, body) {
   }
 
   if (action === 'rows') {
+    if (role === 'mediator' && !await canEditProject(db, project, actor)) fail(403, 'This workspace is view-only. Ask the developer to allow editing.', 'edit_permission_required');
     const data = JSON.parse(project.data);
     if (body.schemaVersion !== data.schemaVersion) fail(409, 'The table layout changed. Reload the workspace and try again.');
     if (method === 'PATCH' && rowId) {
       const row = data.rows.find(item => item.id === rowId);
       if (!row) fail(404, 'This client record is no longer in the table.');
       if (body.rowVersion !== (row.version || 0)) fail(409, 'Someone updated this record. Reload the workspace to see their changes.');
-      row.values = cleanValues(body.values, data.columns);
+      const values = cleanValues(body.values, data.columns);
+      const changes = data.columns.filter(column => (row.values[column.id] || '') !== values[column.id])
+        .map(column => ({ field: column.name, before: row.values[column.id] || '', after: values[column.id] }));
+      if (changes.length) await recordWorkspaceChange(db, project.id, actor, 'record_updated', row.values[data.columns[0].id] || 'Client record', changes);
+      row.values = values;
       row.version = (row.version || 0) + 1;
     } else if (method === 'POST' && role === 'developer' && !rowId) {
       if (data.rows.length >= 200) fail(400, 'This table is full.');
@@ -382,7 +394,7 @@ export default async function handleApi(request, response) {
       return response.end(JSON.stringify(identityConfig()));
     }
     const body = method === 'GET' ? null : await readBody(request);
-    const write = method !== 'GET' || path === '/api/developer/workspace' || path === '/api/mediator/session' || path.startsWith('/api/account/');
+    const write = method !== 'GET' || path === '/api/developer/workspace' || path === '/api/mediator/session' || path.startsWith('/api/account/') || path.startsWith('/api/workspaces/');
     const { status, data } = await withDatabase(db => {
       response.removeHeader('Set-Cookie');
       request.renewedSessionCookie = null;

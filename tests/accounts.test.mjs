@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, scryptSync } from 'node:crypto';
+import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 
 function client(base) {
@@ -19,7 +19,7 @@ function client(base) {
   };
 }
 
-test('Google is required before role access; ownership, saved memberships and legacy recovery stay isolated', async () => {
+test('Google-first workspaces enforce ownership, mediator permissions, presence and recovery', async () => {
  const dir=await mkdtemp(join(tmpdir(),'scopegivi-test-'));
  const keys=await generateKeyPair('RS256');const jwk=await exportJWK(keys.publicKey);jwk.kid='isolated-test-key';
  const sign=subject=>new SignJWT({auth_time:Math.floor(Date.now()/1000),email:subject+'@example.invalid',email_verified:true,name:subject,firebase:{sign_in_provider:'google.com'}}).setSubject(subject).setIssuer('https://securetoken.google.com/scopegivi-test').setAudience('scopegivi-test').setIssuedAt().setExpirationTime('1h').setProtectedHeader({alg:'RS256',kid:jwk.kid}).sign(keys.privateKey);
@@ -57,7 +57,50 @@ test('Google is required before role access; ownership, saved memberships and le
   assert.equal((await bob('developer/projects/'+first.id+'/layout','PUT',{schemaVersion:1,rowsVersion:0,columns:first.columns,rowCount:1})).status,404);
   assert.equal((await bob('mediator/projects/'+first.id+'/layout','PUT',{schemaVersion:1,rowsVersion:0,columns:first.columns,rowCount:1})).status,403);
   const populated=(await alice('developer/projects/'+first.id+'/rows','POST',{schemaVersion:1,values:{client:'Sample client',status:'New'}})).data;
-  assert.equal((await bob('mediator/projects/'+first.id+'/rows/'+populated.rows[0].id,'PATCH',{schemaVersion:1,rowVersion:0,values:{client:'Sample client',status:'Completed'}})).status,200);
+  const bobOwner=db.prepare('SELECT owner FROM account_identities WHERE subject = ?').get('scopegivi-test:bob').owner;
+  assert.equal((await bob('account/projects/'+first.id)).data.project.canEdit,false);
+  const edit={schemaVersion:1,rowVersion:0,values:{client:'Sample client',status:'Completed'}};
+  assert.equal((await bob('mediator/projects/'+first.id+'/rows/'+populated.rows[0].id,'PATCH',edit)).data.code,'edit_permission_required');
+  assert.equal((await bob('workspaces/'+first.id+'/people')).status,403);
+  assert.equal((await guest('workspaces/'+first.id+'/presence')).status,401);
+  assert.equal((await legacy('workspaces/'+first.id+'/presence')).status,401);
+  assert.equal((await bob('workspaces/'+first.id+'/permissions/'+bobOwner,'PATCH',{canEdit:true})).status,403);
+  assert.equal((await alice('workspaces/'+first.id+'/permissions/'+bobOwner,'PATCH',{canEdit:'true'})).status,400);
+  assert.equal((await alice('workspaces/'+first.id+'/permissions/'+bobOwner,'PATCH',{canEdit:true})).status,200);
+  assert.equal((await bob('account/projects/'+first.id)).data.project.canEdit,true);
+  assert.equal((await bob('account/projects/'+second.id)).data.project.canEdit,false);
+  assert.equal((await bob('mediator/projects/'+first.id+'/rows/'+populated.rows[0].id,'PATCH',edit)).status,200);
+  let people=(await alice('workspaces/'+first.id+'/people')).data;
+  const change=people.changes.find(item=>item.kind==='record_updated');
+  assert.equal(change.actor,'bob');assert.equal(change.label,'Sample client');
+  assert.deepEqual(change.details,[{field:'Status',before:'New',after:'Completed'}]);
+  await alice('workspaces/'+first.id+'/permissions/'+bobOwner,'PATCH',{canEdit:false});
+  assert.equal((await bob('mediator/projects/'+first.id+'/rows/'+populated.rows[0].id,'PATCH',{...edit,rowVersion:1})).status,403);
+  assert.equal((await alice('account/projects/'+first.id)).data.project.rows[0].values.status,'Completed');
+  // Presence counts unique verified people, even across tabs; activity expires independently of sign-in.
+  const tab1=randomUUID(),tab2=randomUUID(),tab3=randomUUID();
+  const beat=(who,tabId,sequence=1,active=true)=>who('workspaces/'+first.id+'/presence','POST',{tabId,sequence,active});
+  assert.equal((await beat(bob,tab1)).data.live,1);
+  assert.equal((await beat(alice,tab2)).data.live,2);
+  assert.equal((await beat(bob,tab3)).data.signedIn,2);
+  const device=client(base);await device('account/identity','POST',{idToken:await sign('bob'),mode:'login'});
+  assert.equal((await beat(device,randomUUID())).data.live,2);
+  await device('account/sign-out','POST',{});assert.equal((await alice('workspaces/'+first.id+'/presence')).data.signedIn,2);
+  await beat(bob,tab1,3,false);assert.equal((await beat(bob,tab3,3,false)).data.live,1);
+  assert.equal((await beat(bob,tab1,2,true)).data.live,1); // Late active heartbeat cannot override away.
+  assert.equal((await beat(bob,tab1,4,true)).data.live,2);
+  db.prepare('UPDATE workspace_presence SET last_seen = ? WHERE token IN (SELECT token FROM developer_sessions WHERE owner = ?)').run(Date.now()-90000,bobOwner);
+  let counts=(await alice('workspaces/'+first.id+'/presence')).data;assert.equal(counts.live,1);assert.equal(counts.signedIn,2);
+  db.prepare('UPDATE workspace_presence SET last_seen = ?, last_active = ? WHERE token IN (SELECT token FROM developer_sessions WHERE owner = ?)').run(Date.now(),Date.now()-130000,bobOwner);
+  assert.equal((await alice('workspaces/'+first.id+'/presence')).data.live,1);
+  assert.equal((await beat(bob,tab1,5,true)).data.live,2);
+  db.prepare('UPDATE developer_sessions SET expires = ? WHERE owner = ?').run(Date.now()-1,bobOwner);
+  counts=(await alice('workspaces/'+first.id+'/presence')).data;assert.equal(counts.signedIn,1);assert.equal(counts.live,1);
+  db.prepare('UPDATE developer_sessions SET expires = ? WHERE owner = ?').run(Date.now()+30*86400000,bobOwner);
+  assert.equal((await bob('workspaces/'+own.id+'/presence','POST',{tabId:tab1,sequence:1,active:true})).status,200);
+  assert.equal((await guest('workspaces/'+first.id+'/presence','POST',{tabId:tab1,sequence:1,active:true})).status,401);
+  assert.equal((await alice('workspaces/'+first.id+'/presence','POST',{tabId:tab2,sequence:7,active:'true'})).status,400);
+  await alice('workspaces/'+first.id+'/permissions/'+bobOwner,'PATCH',{canEdit:true});
   assert.equal((await alice('account/recover','POST',{username:'old-account',password:'wrong'})).status,401);
   assert.equal((await alice('account/recover','POST',{username:'old-account',password})).data.recovered,1);
   const recovered=(await alice('account/projects/11111111-1111-1111-1111-111111111111')).data.project;
@@ -85,22 +128,29 @@ test('Google is required before role access; ownership, saved memberships and le
   const charlie=client(base);await charlie('account/identity','POST',{idToken:await sign('charlie'),mode:'login'});
   await charlie('account/join','POST',{code:second.code,password});
   const originalSecond=(await alice('account/projects/'+second.id)).data.project;
+  await alice('workspaces/'+second.id+'/permissions/'+bobOwner,'PATCH',{canEdit:true});
+  await bobAgain('workspaces/'+second.id+'/presence','POST',{tabId:randomUUID(),sequence:1,active:true});
+  await charlie('workspaces/'+second.id+'/presence','POST',{tabId:randomUUID(),sequence:1,active:true});
   assert.equal((await bobAgain('account/projects/'+second.id+'/membership','DELETE',{})).status,200);
   assert.equal((await bobAgain('account/projects/'+second.id)).status,404);
+  assert.equal((await alice('workspaces/'+second.id+'/presence')).data.live,1);
   assert.deepEqual((await alice('account/projects/'+second.id)).data.project,originalSecond);
   assert.equal((await charlie('account/projects/'+second.id)).status,200);
   assert.equal((await bobAgain('account/workspaces')).data.workspaces.length,1);
   const bobReturn=client(base);await bobReturn('account/identity','POST',{idToken:await sign('bob'),mode:'login'});
   assert.equal((await bobReturn('account/workspaces')).data.workspaces.length,1);
   assert.equal((await bobReturn('account/join','POST',{code:second.code,password})).status,200);
+  assert.equal((await bobReturn('account/projects/'+second.id)).data.project.canEdit,false);
   assert.equal((await alice('account/projects/'+second.id,'PATCH',{name:' ',expectedName:second.name})).status,400);
   assert.equal((await alice('account/projects/'+second.id,'PATCH',{name:'x'.repeat(81),expectedName:second.name})).status,400);
   assert.equal((await alice('account/projects/'+second.id,'PATCH',{name:'Renamed build',expectedName:second.name})).status,200);
   assert.equal((await alice('account/projects/'+second.id,'PATCH',{name:'Stale name',expectedName:second.name})).status,409);
   const renamed=(await charlie('account/projects/'+second.id)).data.project;
-  assert.equal(renamed.name,'Renamed build');assert.deepEqual({...renamed,name:second.name},originalSecond);
+  assert.equal(renamed.name,'Renamed build');assert.deepEqual({...renamed,name:second.name,canEdit:true},originalSecond);
   assert.equal((await alice('account/projects/'+second.id,'DELETE',{confirmationCode:'wrong'})).status,400);
   assert.equal((await charlie('account/projects/'+second.id)).status,200);
+  const charlieOwner=db.prepare('SELECT owner FROM account_identities WHERE subject = ?').get('scopegivi-test:charlie').owner;
+  await alice('workspaces/'+second.id+'/permissions/'+charlieOwner,'PATCH',{canEdit:true});
   db.prepare('INSERT INTO mediator_sessions VALUES (?, ?, ?)').run('legacy-project-session',second.id,Date.now()+10000);
   assert.equal((await alice('account/projects/'+second.id,'DELETE',{confirmationCode:second.code})).status,200);
   assert.equal((await charlie('account/projects/'+second.id)).status,404);
@@ -108,6 +158,7 @@ test('Google is required before role access; ownership, saved memberships and le
   assert.equal((await bobReturn('account/join','POST',{code:second.code,password})).status,401);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM project_members WHERE project_id = ?').get(second.id).count,0);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM mediator_sessions WHERE project_id = ?').get(second.id).count,0);
+  for(const table of ['project_edit_permissions','workspace_presence','workspace_changes']) assert.equal(db.prepare('SELECT COUNT(*) AS count FROM '+table+' WHERE project_id = ?').get(second.id).count,0);
   assert.equal((await alice('developer/workspace')).data.projects.length,2);
   assert.deepEqual((await alice('account/projects/11111111-1111-1111-1111-111111111111')).data.project.rows,oldData.rows);
   db.close();

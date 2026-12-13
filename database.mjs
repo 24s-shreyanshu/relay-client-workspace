@@ -38,6 +38,24 @@ const schema = `
     joined_at BIGINT NOT NULL, PRIMARY KEY (owner, project_id)
   );
   CREATE INDEX IF NOT EXISTS project_members_owner ON project_members (owner);
+  CREATE TABLE IF NOT EXISTS project_edit_permissions (
+    owner TEXT NOT NULL, project_id TEXT NOT NULL, can_edit INTEGER NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL, PRIMARY KEY (owner, project_id),
+    FOREIGN KEY (owner, project_id) REFERENCES project_members(owner, project_id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS workspace_presence (
+    token TEXT NOT NULL REFERENCES google_sessions(token) ON DELETE CASCADE,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    tab_id TEXT NOT NULL, last_seen BIGINT NOT NULL, last_active BIGINT NOT NULL, sequence BIGINT NOT NULL,
+    PRIMARY KEY (token, project_id, tab_id)
+  );
+  CREATE INDEX IF NOT EXISTS workspace_presence_project ON workspace_presence (project_id);
+  CREATE TABLE IF NOT EXISTS workspace_changes (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    actor TEXT NOT NULL REFERENCES developer_accounts(owner), kind TEXT NOT NULL,
+    label TEXT NOT NULL, details TEXT NOT NULL, created_at BIGINT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS workspace_changes_project ON workspace_changes (project_id, created_at);
   CREATE TABLE IF NOT EXISTS login_limits (
     address TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires BIGINT NOT NULL
   );

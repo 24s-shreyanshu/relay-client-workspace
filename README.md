@@ -35,3 +35,11 @@ The site uses the ScopeGivi SG monogram, SVG/ICO favicon, and a 2.9-second start
 ## Workspace card actions
 
 Each saved workspace has a three-dot menu. Developers can rename it, edit its table or client records, and permanently delete it after entering the project ID. Deletion removes its records and all mediator memberships. Mediators can edit client records or remove their own membership; removal leaves the shared project intact and they can rejoin with valid project credentials. All actions require Google authentication and server-side ownership or membership checks.
+
+## Mediator permissions, presence, and change history
+
+Developers use **Manage mediators** above the client table, or the activity button at the top right. Every mediator, including existing members, starts view-only unless the developer grants editing for that person and project. This permission applies to records and status fields; table layout, deleting records, and project administration remain developer-only. Permission removal is enforced by the server on the next write, and leaving or rotating the project password clears grants. Record edits and permission changes are attributed to the authenticated account in Recent changes. The latest 50 entries are shown and up to 200 retained; this is a bounded operational history, not a permanent audit archive.
+
+The green dot and laptop show people actively using this workspace. Heartbeats run about every 30 seconds while the tab is visible. A live person must have a current Google session, workspace access, a heartbeat within 75 seconds, and activity within two minutes. Background tabs report away; disconnected tabs age out. Signed in counts unique authorized people with an unexpired Google session that opened the workspace, even if currently idle or away. Tabs and devices are deduplicated by account, and signing out removes the relevant session's presence. Only developers can view the member identities and edit history; mediators see aggregate counts and their own editing permission.
+
+The existing database backend stores presence as well as project data. For high concurrent traffic, configure pooled PostgreSQL rather than the small-workspace Blob snapshot backend.

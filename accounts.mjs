@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { verifyIdentity } from './identity.mjs';
+import { projectForAccount } from './workspace-controls.mjs';
 
 export async function handleAccountApi(db, request, response, path, body, auth) {
   const { fail, result, developer, googleAccount, readCookie, publicProject, passwordHash, startDeveloperSession, loginLimit, recordAttempt, verifyPassword } = auth;
@@ -122,7 +123,7 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
   const match = path.match(/^\/api\/account\/projects\/([a-f0-9-]+)$/);
   if (match && method === 'GET') {
     const row = await memberProject(owner, match[1]);
-    return result({ project: publicProject(row), role: row.owner === owner ? 'developer' : 'mediator' });
+    return result({ project: await projectForAccount(db, row, owner, publicProject), role: row.owner === owner ? 'developer' : 'mediator' });
   }
   if (match && (method === 'PATCH' || method === 'DELETE')) {
     const row = await memberProject(owner, match[1]);
