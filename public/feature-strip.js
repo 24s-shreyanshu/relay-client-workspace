@@ -1,16 +1,16 @@
 const photos = [
-  { id: 'clients', name: 'Client table' },
-  { id: 'control', name: 'Access controls' },
-  { id: 'reviews', name: 'Edit reviews' },
-  { id: 'followups', name: 'Follow-ups' },
-  { id: 'imports', name: 'Import preview' },
+  { id: 'clients', name: 'Client table', width: 1812, height: 1275 },
+  { id: 'control', name: 'Access controls', width: 1812, height: 1275 },
+  { id: 'reviews', name: 'Edit reviews', width: 1812, height: 1275 },
+  { id: 'followups', name: 'Follow-ups', width: 1812, height: 1275 },
+  { id: 'imports', name: 'Import preview', width: 1716, height: 1494 },
 ];
 const path = (photo, theme) => `/features/${photo.id}-${theme}.webp`;
 
 export function featureStrip() {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'day';
   return `<section class="feature-strip" tabindex="0" aria-label="Feature previews. Motion pauses while focused.">
-    <div class="feature-strip-window" aria-hidden="true"><div class="feature-strip-track">${Array.from({ length: 3 }, () => `<div class="feature-strip-group">${photos.map((photo, index) => `<div class="feature-strip-photo" data-strip-photo="${index}"><img src="${path(photo, theme)}" alt="" width="195" height="80" decoding="async"><span>${photo.name}</span></div>`).join('')}</div>`).join('')}</div></div>
+    <div class="feature-strip-window" aria-hidden="true"><div class="feature-strip-track">${Array.from({ length: 3 }, () => `<div class="feature-strip-group">${photos.map((photo, index) => `<div class="feature-strip-photo" data-strip-photo="${index}"><img src="${path(photo, theme)}" alt="" width="${photo.width}" height="${photo.height}" decoding="async"><span>${photo.name}</span></div>`).join('')}</div>`).join('')}</div></div>
     <p class="visually-hidden">Sample screenshots of client records, access controls, edit reviews, follow-ups, and import previews.</p>
   </section>`;
 }
