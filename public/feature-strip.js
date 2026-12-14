@@ -1,33 +1,71 @@
-const photos=[
- {id:'clients',name:'Client table',description:'Organize client records with typed fields, search, and status menus.'},
- {id:'control',name:'Access controls',description:'Choose the fields and rows a mediator can view or edit.'},
- {id:'reviews',name:'Edit reviews',description:'Compare suggested changes and approve them before they are saved.'},
- {id:'followups',name:'Follow-ups',description:'See assigned actions, lead stages, and due dates together.'},
- {id:'imports',name:'Import preview',description:'Map fields, review your file, and check for duplicate records.'},
+const photos = [
+  { id: 'clients', name: 'Client table' },
+  { id: 'control', name: 'Access controls' },
+  { id: 'reviews', name: 'Edit reviews' },
+  { id: 'followups', name: 'Follow-ups' },
+  { id: 'imports', name: 'Import preview' },
 ];
-const path=(p,theme)=>`/features/${p.id}-${theme}.webp`;
-const symbol=name=>`<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" ${name==='play'||name==='pause'?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'}>${name==='pause'?'<path d="M6 4h4v16H6zm8 0h4v16h-4z"/>':name==='play'?'<path d="m8 5 11 7-11 7z"/>':name==='left'?'<path d="m15 5-7 7 7 7"/>':name==='right'?'<path d="m9 5 7 7-7 7"/>':'<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M3 3l7 7m11-7-7 7M3 21l7-7m11 7-7-7"/>'}</svg>`;
-export function featureStrip(){
- const theme=document.documentElement.dataset.theme==='dark'?'dark':'day';
- return `<section class="feature-strip" aria-label="Website feature photo strip"><div class="feature-strip-window" aria-hidden="true"><div class="feature-strip-track">${Array.from({length:3},()=>`<div class="feature-strip-group">${photos.map((p,i)=>`<div class="feature-strip-photo" data-strip-photo="${i}" title="View ${p.name}"><img src="${path(p,theme)}" alt="" width="156" height="64" decoding="async"><span>${p.name}</span></div>`).join('')}</div>`).join('')}</div></div><div class="feature-strip-controls"><button type="button" data-strip-toggle aria-label="Pause feature strip" aria-pressed="true">${symbol('pause')}</button><button type="button" data-strip-view aria-label="View feature screenshots">${symbol('expand')}</button></div><p class="visually-hidden">A moving strip of sample screenshots: client records, access controls, edit reviews, follow-ups, and import previews. Use View feature screenshots to browse the full-size photos.</p></section>`;
+const path = (photo, theme) => `/features/${photo.id}-${theme}.webp`;
+
+export function featureStrip() {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'day';
+  return `<section class="feature-strip" tabindex="0" aria-label="Feature previews. Motion pauses while focused.">
+    <div class="feature-strip-window" aria-hidden="true"><div class="feature-strip-track">${Array.from({ length: 3 }, () => `<div class="feature-strip-group">${photos.map((photo, index) => `<div class="feature-strip-photo" data-strip-photo="${index}"><img src="${path(photo, theme)}" alt="" width="156" height="64" decoding="async"><span>${photo.name}</span></div>`).join('')}</div>`).join('')}</div></div>
+    <p class="visually-hidden">Sample screenshots of client records, access controls, edit reviews, follow-ups, and import previews.</p>
+  </section>`;
 }
-export function mountFeatureStrip(root){
- if(!root)return;const events=new AbortController(),motion=matchMedia('(prefers-reduced-motion: reduce)'),toggle=root.querySelector('[data-strip-toggle]'),track=root.querySelector('.feature-strip-track');
- let paused=motion.matches,hover=false,inView=false,dead=false,viewer=null,index=0,generation=0,themeTicket=0,theme=document.documentElement.dataset.theme==='dark'?'dark':'day';
- const on=(target,event,fn)=>target.addEventListener(event,fn,{signal:events.signal});
- function paint(){const label=paused?'Play feature strip':'Pause feature strip';if(toggle.getAttribute('aria-label')!==label){toggle.innerHTML=symbol(paused?'play':'pause');toggle.setAttribute('aria-label',label);}toggle.setAttribute('aria-pressed',String(!paused));root.classList.toggle('strip-running',!dead&&!paused&&!hover&&inView&&!document.hidden&&!viewer?.open&&!document.querySelector('.logo-intro[open]'));}
- function size(){track.style.setProperty('--strip-span',root.querySelector('.feature-strip-group').getBoundingClientRect().width+'px');}
- function destroy(){if(dead)return;dead=true;intersection.disconnect();body.disconnect();themes.disconnect();resize.disconnect();events.abort();if(viewer){viewer.close();viewer.remove();}}
- async function show(next){
-  const target=(next+photos.length)%photos.length,ticket=++generation,p=photos[target],src=path(p,theme);try{const img=new Image();img.src=src;await img.decode();if(dead||ticket!==generation||!viewer?.open)return;index=target;viewer.querySelector('h2').textContent=p.name;viewer.querySelector('img').src=src;viewer.querySelector('img').alt=`WorkManaGVi ${p.name} screen with synthetic example data.`;viewer.querySelector('[data-strip-caption]').textContent=p.description;viewer.querySelector('[data-strip-original]').href=src;viewer.querySelector('[data-strip-count]').textContent=`${target+1} / ${photos.length}`;viewer.querySelector('[data-strip-status]').textContent='';}catch{if(viewer?.open)viewer.querySelector('[data-strip-status]').textContent='This screenshot could not load. Please try another photo.';}
- }
- function open(next=0){
-  if(viewer?.open)return;paused=true;paint();const previous=document.activeElement;viewer=document.createElement('dialog');viewer.className='strip-viewer';viewer.setAttribute('aria-labelledby','strip-viewer-title');viewer.innerHTML=`<header><div><span class="eyebrow">WEBSITE FEATURES · EXAMPLE DATA</span><h2 id="strip-viewer-title">${photos[next].name}</h2></div><button class="icon-button" type="button" aria-label="Close feature screenshots">×</button></header><div class="strip-viewer-photo"><img alt=""><span data-strip-count></span></div><p data-strip-caption></p><p data-strip-status class="form-error" role="status"></p><footer><button class="button secondary" type="button" data-strip-prev>${symbol('left')} Previous</button><a class="button secondary" data-strip-original target="_blank" rel="noopener noreferrer">Open full-size</a><button class="button secondary" type="button" data-strip-next>Next ${symbol('right')}</button></footer>`;
-  document.body.append(viewer);viewer.showModal();const dialog=viewer;index=next;show(next);dialog.querySelector('button[aria-label]').onclick=()=>dialog.close();dialog.querySelector('[data-strip-prev]').onclick=()=>show(index-1);dialog.querySelector('[data-strip-next]').onclick=()=>show(index+1);dialog.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();show(index+1);}if(e.key==='ArrowLeft'){e.preventDefault();show(index-1);}});dialog.addEventListener('close',()=>{dialog.remove();if(viewer===dialog)viewer=null;++generation;if(previous?.isConnected&&previous!==document.body)previous.focus({preventScroll:true});else root.querySelector('[data-strip-view]').focus({preventScroll:true});paint();},{once:true});
- }
- async function updateTheme(){const next=document.documentElement.dataset.theme==='dark'?'dark':'day',ticket=++themeTicket;if(next===theme)return;try{await Promise.all(photos.map(p=>{const img=new Image();img.src=path(p,next);return img.decode();}));if(dead||ticket!==themeTicket)return;theme=next;root.querySelectorAll('[data-strip-photo]').forEach(item=>item.querySelector('img').src=path(photos[Number(item.dataset.stripPhoto)],theme));if(viewer?.open)show(index);}catch{/* Keep the loaded photos readable if alternate assets fail. */}}
- const intersection=new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;paint();},{threshold:.1});intersection.observe(root);
- const body=new MutationObserver(()=>{if(!root.isConnected)return destroy();paint();});body.observe(document.body,{childList:true});const themes=new MutationObserver(updateTheme);themes.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});const resize=new ResizeObserver(size);resize.observe(root);
- on(toggle,'click',()=>{paused=!paused;if(!paused)hover=false;paint();});on(root.querySelector('[data-strip-view]'),'click',()=>open(0));on(root.querySelector('.feature-strip-window'),'click',e=>{const card=e.target.closest('[data-strip-photo]');if(card)open(Number(card.dataset.stripPhoto));});
- on(root,'mouseenter',()=>{if(matchMedia('(hover:hover)').matches){hover=true;paint();}});on(root,'mouseleave',()=>{hover=false;paint();});on(root,'focusin',e=>{if(e.target!==toggle){paused=true;paint();}});on(motion,'change',()=>{paused=motion.matches;paint();});on(document,'visibilitychange',paint);on(window,'pagehide',()=>{inView=false;paint();});on(window,'pageshow',()=>{if(root.isConnected){const b=root.getBoundingClientRect();inView=b.bottom>0&&b.top<innerHeight;paint();}});size();paint();return{destroy};
+
+export function mountFeatureStrip(root) {
+  if (!root) return;
+  const events = new AbortController();
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const track = root.querySelector('.feature-strip-track');
+  let hover = false, focused = false, inView = false, dead = false, themeTicket = 0;
+  let theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'day';
+  const on = (target, event, handler) => target.addEventListener(event, handler, { signal: events.signal });
+
+  function paint() {
+    root.classList.toggle('strip-running', !dead && !motion.matches && !hover && !focused && inView && !document.hidden && !document.querySelector('.logo-intro[open]'));
+  }
+  function size() {
+    track.style.setProperty('--strip-span', root.querySelector('.feature-strip-group').getBoundingClientRect().width + 'px');
+  }
+  function destroy() {
+    if (dead) return;
+    dead = true;
+    root.classList.remove('strip-running');
+    intersection.disconnect(); body.disconnect(); themes.disconnect(); resize.disconnect(); events.abort();
+  }
+  async function updateTheme() {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'day';
+    const ticket = ++themeTicket;
+    if (next === theme) return;
+    try {
+      await Promise.all(photos.map(photo => { const img = new Image(); img.src = path(photo, next); return img.decode(); }));
+      if (dead || ticket !== themeTicket) return;
+      theme = next;
+      root.querySelectorAll('[data-strip-photo]').forEach(item => {
+        item.querySelector('img').src = path(photos[Number(item.dataset.stripPhoto)], theme);
+      });
+    } catch { /* Keep the loaded photos if alternate assets fail. */ }
+  }
+
+  const intersection = new IntersectionObserver(entries => { inView = entries[0].isIntersecting; paint(); }, { threshold: .1 });
+  intersection.observe(root);
+  const body = new MutationObserver(() => { if (!root.isConnected) return destroy(); paint(); });
+  body.observe(document.body, { childList: true });
+  const themes = new MutationObserver(updateTheme);
+  themes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const resize = new ResizeObserver(size);
+  resize.observe(root);
+  on(root, 'mouseenter', () => { if (matchMedia('(hover:hover)').matches) { hover = true; paint(); } });
+  on(root, 'mouseleave', () => { hover = false; paint(); });
+  on(root, 'focusin', () => { focused = true; paint(); });
+  on(root, 'focusout', () => { focused = false; paint(); });
+  on(motion, 'change', paint);
+  on(document, 'visibilitychange', paint);
+  on(window, 'pagehide', () => { inView = false; paint(); });
+  on(window, 'pageshow', () => { const b = root.getBoundingClientRect(); inView = b.bottom > 0 && b.top < innerHeight; paint(); });
+  size(); paint();
+  return { destroy };
 }

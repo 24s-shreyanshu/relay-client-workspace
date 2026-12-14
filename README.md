@@ -58,4 +58,4 @@ WorkManaGVi now includes private viewing scopes, email-bound invitations, edit a
 
 The public homepage also includes a lightweight 12-second workflow video with four selectable chapters: Import, Control, Review, and Follow up. It uses example data, offers pause/play, pauses out of view, and defaults to a still poster for reduced motion. See `motion/README.md` for rendering instructions.
 
-A narrow scrolling photo strip sits directly below the public navigation and above the hero. It previews five actual app features using synthetic demo data, with Day/Dark assets, pause controls and a full-size photo viewer. The animated workflow tour remains in the hero.
+A narrow scrolling photo strip sits directly below the public navigation and above the hero. It previews five actual app features using synthetic demo data, with Day/Dark assets and a theme-matched gradient, without visible controls. The animated workflow tour remains in the hero.
