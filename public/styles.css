@@ -812,3 +812,4 @@ textarea.input{min-height:90px;resize:vertical}
 @media(max-width:400px){.showcase-caption>span{display:none}.showcase-chapters button{font-size:10px}.showcase-chapters button>span{display:none}.showcase-eyebrow{font-size:7px}.showcase-transport{gap:9px}.showcase-caption{min-height:100px}}
 @media(prefers-reduced-motion:reduce){.showcase-chapters button i{transition:none}}
 @media(min-width:701px){.landing-hero:has(.workflow-showcase){padding-block:44px;gap:36px;grid-template-columns:.9fr 1.1fr}}
+.showcase-screen{background:#111315 url('/workmanagvi-workflow-poster.webp') center/contain no-repeat}.showcase-video{transition:opacity 120ms ease}.showcase-buffering .showcase-video{opacity:0}@media(prefers-reduced-motion:reduce){.showcase-video{transition:none}}
