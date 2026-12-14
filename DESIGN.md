@@ -42,7 +42,7 @@ Day pairs cool gray surfaces with dark ink, violet highlights, and orange detail
 
 ## Public entry
 
-Lead with a concise heading and direct developer and mediator entry points. Place a narrow scrolling feature-photo strip directly between the top navigation and the hero, with a theme-matched gradient and no visible controls. A four-chapter video demonstrates importing leads, controlling access, reviewing an edit and assigning a follow-up. Label it as example data, provide pause and chapter controls, and default to a still poster for reduced motion. Load public presentation content only before sign-in.
+Lead with a concise heading and direct developer and mediator entry points. Place a narrow scrolling feature-photo strip directly between the top navigation and the hero, with a high-contrast ink gradient and no visible controls. A four-chapter video demonstrates importing leads, controlling access, reviewing an edit and assigning a follow-up. Label it as example data, provide pause and chapter controls, and default to a still poster for reduced motion. Load public presentation content only before sign-in.
 
 ## Workspace
 
