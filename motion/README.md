@@ -32,9 +32,3 @@ Outputs: 1600×900 and 960×1280, H.264 yuv420p, 60 fps, 7.4 seconds, AAC stereo
 The old static workstation illustration is replaced by a 12-second, four-chapter product tour (1000×820, H.264, 30 fps, no audio). It uses only synthetic sample records. Chapters demonstrate import previews, scoped mediator editing, developer approval and assigned follow-ups. The visuals are an illustrative workflow, not a recording of a real account.
 
 Render with `npm run render:workflow` (the same Playwright and Chromium requirements apply). The interactive wrapper in public/workflow-showcase.js provides pause/play, chapter selection, viewport/background pausing, startup-intro coordination, a static reduced-motion default and a poster fallback on media failure.
-
-## Current homepage feature gallery
-
-The homepage now shows an automatic photo slideshow instead of the workflow film. Five features are captured from the actual app in an isolated local test account using synthetic clients and example.invalid email addresses. Each feature has a Day and Dark screenshot under public/features/. No production account or project is read to produce the photos. The older workflow film remains a separately accessible asset.
-
-Run scripts/capture-feature-gallery.mjs with Node and Playwright to capture PNGs in work/gallery/captures. PLAYWRIGHT_MODULE supports a separate local Playwright installation. Encode the captures to WebP under public/features without changing their visible content. The gallery rotates every 4.5 seconds while visible, with hover and focus controls, reduced-motion support, manual navigation and a larger-view dialog.
