@@ -192,7 +192,7 @@ test('Google-first workspaces enforce ownership, mediator permissions, presence 
   assert.equal((await alice('account/projects/'+second.id,'PATCH',{name:'Renamed build',expectedName:second.name})).status,200);
   assert.equal((await alice('account/projects/'+second.id,'PATCH',{name:'Stale name',expectedName:second.name})).status,409);
   const renamed=(await charlie('account/projects/'+second.id)).data.project;
-  assert.equal(renamed.name,'Renamed build');assert.deepEqual({...renamed,name:second.name,canEdit:true,editableColumnIds:originalSecond.editableColumnIds,editableRowIds:originalSecond.editableRowIds},originalSecond);
+  assert.equal(renamed.name,'Renamed build');assert.deepEqual({...renamed,name:second.name,canEdit:true,editableColumnIds:originalSecond.editableColumnIds,editableRowIds:originalSecond.editableRowIds,canManagePipeline:originalSecond.canManagePipeline},originalSecond);
   assert.equal((await alice('account/projects/'+second.id,'DELETE',{confirmationCode:'wrong'})).status,400);
   assert.equal((await charlie('account/projects/'+second.id)).status,200);
   const charlieOwner=db.prepare('SELECT owner FROM account_identities WHERE subject = ?').get('scopegivi-test:charlie').owner;

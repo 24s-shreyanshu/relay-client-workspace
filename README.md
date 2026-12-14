@@ -51,3 +51,7 @@ Developers open Control from the client-table toolbar or sidebar, or directly fr
 Record forms and status menus respect those assignments, and the API rejects changes to unassigned columns or rows. Partial mediator updates preserve locked fields. Assignments and client edits appear in Recent changes. Live presence refreshes the current assignment so an open mediator form can lose editing access safely. Saving checks the current table version and permission revision to prevent stale settings from overwriting newer changes.
 
 Existing editing grants keep their prior access until the developer configures Control. Saving an explicit column selection locks new columns by default. All rows includes future rows; Only selected rows does not. Deleting assigned rows or columns never grants replacement cells. Turning editing off and on preserves the selected limits. Leaving a workspace or changing its project password removes its permission settings.
+
+## Workspace workflows
+
+ScopeGivi now includes private viewing scopes, email-bound invitations, edit approvals and restoration, an assigned lead pipeline with in-app follow-ups, and self-service CSV/XLSX/selectable-text PDF imports. See [workflow behavior and limits](docs/WORKFLOWS.md). Run `npm run build` before serving to generate the local browser import parser and PDF worker; Vercel runs this build automatically.

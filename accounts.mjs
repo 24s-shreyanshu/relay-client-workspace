@@ -64,10 +64,9 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
   if (path === '/api/account/workspaces' && method === 'GET') {
     const owned = await db.all('SELECT * FROM projects WHERE owner = ? ORDER BY ' + db.projectOrder, owner);
     const joined = await db.all('SELECT projects.* FROM projects JOIN project_members ON project_members.project_id = projects.id WHERE project_members.owner = ? AND projects.owner <> ? ORDER BY project_members.joined_at DESC', owner, owner);
-    return result({ workspaces: [...owned.map(row => ({ row, role: 'developer' })), ...joined.map(row => ({ row, role: 'mediator' }))].map(({ row, role }) => {
-      const data = JSON.parse(row.data);
-      return { id: row.id, code: row.code, name: data.name, role, recordCount: data.rows.length };
-    }) });
+    const cards = [];
+    for (const row of joined) { const visible = await projectForAccount(db,row,owner,publicProject); cards.push({id:row.id,code:row.code,name:visible.name,role:'mediator',recordCount:visible.rows.length}); }
+    return result({workspaces:[...owned.map(row=>({id:row.id,code:row.code,name:JSON.parse(row.data).name,role:'developer',recordCount:JSON.parse(row.data).rows.length})),...cards]});
   }
   if (path === '/api/account/join' && method === 'POST') {
     const { address, now, attempts } = await loginLimit(db, request, 'join');
@@ -79,6 +78,8 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
       await recordAttempt(db, address, now + 60_000);
       return result({ error: 'That project ID or password is incorrect.' }, 401);
     }
+    const settings = row && await db.get('SELECT shared_join FROM workspace_settings WHERE project_id=?',row.id);
+    if (row.owner !== owner && (settings?.shared_join === 0 || await db.get('SELECT owner FROM project_member_blocks WHERE owner=? AND project_id=?',owner,row.id))) fail(403,'This workspace requires a personal invitation from its developer.');
     if (row.owner !== owner) await db.run('INSERT INTO project_members (owner, project_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (owner, project_id) DO NOTHING', owner, row.id, Date.now());
     return result({ id: row.id, role: row.owner === owner ? 'developer' : 'mediator' });
   }
@@ -104,6 +105,7 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
     await db.run(`INSERT INTO project_members (owner, project_id, joined_at)
       SELECT ?, project_id, joined_at FROM project_members WHERE owner = ?
       ON CONFLICT (owner, project_id) DO NOTHING`, owner, source.owner);
+    await db.run(`INSERT INTO project_view_controls(owner,project_id,settings) SELECT ?,project_id,settings FROM project_view_controls WHERE owner=? ON CONFLICT(owner,project_id) DO NOTHING`,owner,source.owner);
     await db.run('DELETE FROM project_members WHERE owner = ?', source.owner);
     await db.run('DELETE FROM developer_sessions WHERE owner = ?', source.owner);
     await db.run(`INSERT INTO account_recoveries (source_owner, target_owner, recovered_at) VALUES (?, ?, ?)
@@ -139,8 +141,9 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
     if (body.confirmationCode !== row.code) fail(400, 'Enter the project ID to confirm deletion.');
     await db.run('DELETE FROM project_members WHERE project_id = ?', row.id);
     await db.run('DELETE FROM mediator_sessions WHERE project_id = ?', row.id);
+    const sources=await db.all('SELECT location FROM workspace_sources WHERE project_id=?',row.id);
     await db.run('DELETE FROM projects WHERE id = ?', row.id);
-    return result({});
+    return result({sourceCleanup:sources.map(s=>s.location)});
   }
   fail(404, 'This action is unavailable.');
 }
@@ -151,5 +154,7 @@ export async function saveCurrentProject(db, request, owner, readCookie) {
   const current = await db.get('SELECT project_id, expires FROM mediator_sessions WHERE token = ?', token);
   if (!current || Number(current.expires) <= Date.now()) return;
   const row = await db.get('SELECT owner FROM projects WHERE id = ?', current.project_id);
-  if (row && row.owner !== owner) await db.run('INSERT INTO project_members (owner, project_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (owner, project_id) DO NOTHING', owner, current.project_id, Date.now());
+  const settings=row&&await db.get('SELECT shared_join FROM workspace_settings WHERE project_id=?',current.project_id);
+  const blocked=row&&await db.get('SELECT owner FROM project_member_blocks WHERE owner=? AND project_id=?',owner,current.project_id);
+  if (row && row.owner !== owner && !blocked && settings?.shared_join!==0) await db.run('INSERT INTO project_members (owner, project_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (owner, project_id) DO NOTHING', owner, current.project_id, Date.now());
 }

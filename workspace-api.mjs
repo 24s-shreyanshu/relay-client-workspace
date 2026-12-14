@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { withDatabase } from './database.mjs';
 import { handleAccountApi, saveCurrentProject } from './accounts.mjs';
+import { handleFeatures, handleInvites, propose, revision, validateRecordAccess } from './workspace-features.mjs';
+import { cleanupSourceFiles } from './workspace-imports.mjs';
 import { identityConfig } from './identity.mjs';
 import { canEditProject, editAccessForAccount, projectForAccount, recordWorkspaceChange, handleWorkspaceControls } from './workspace-controls.mjs';
 
@@ -56,13 +58,13 @@ function verifyPassword(password, secret) {
   return timingSafeEqual(Buffer.from(stored), Buffer.from(computed)) && Boolean(secret);
 }
 
-async function readBody(request) {
+async function readBody(request, path) {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') fail(415, 'Send JSON data.');
   const chunks = [];
   let length = 0;
   for await (const chunk of request) {
     length += chunk.length;
-    if (length > 64_000) fail(413, 'This request is too large.');
+    if (length > (/^\/api\/workspaces\/[a-f0-9-]+\/imports\/(preview|commit)$/.test(path) ? 3_200_000 : 64_000)) fail(413, 'This request is too large.');
     chunks.push(chunk);
   }
   try {
@@ -267,6 +269,8 @@ function compatibleFieldValue(value, type) {
 async function api(db, request, response, path, body) {
   const method = request.method;
 
+  if (path.startsWith('/api/workspaces/')) { const feature = await handleFeatures(db, request, path, body, { googleAccount, fail, result }); if (feature) return feature; }
+  if (path.startsWith('/api/account/invitations/')) { const invitation = await handleInvites(db, request, path, body, { googleAccount, fail, result }); if (invitation) return invitation; }
   if (path.startsWith('/api/workspaces/')) return handleWorkspaceControls(db, request, path, body, { googleAccount, readCookie, fail, result });
 
   if (path === '/api/account/register' && method === 'POST') return registerDeveloper(db, request, response, body);
@@ -361,9 +365,17 @@ async function api(db, request, response, path, body) {
       }
       const values = cleanValues(role === 'mediator' ? { ...row.values, ...body.values } : body.values, data.columns);
       const changes = data.columns.filter(column => (row.values[column.id] || '') !== values[column.id])
-        .map(column => ({ field: column.name, before: row.values[column.id] || '', after: values[column.id] }));
+        .map(column => ({ id: column.id, field: column.name, before: row.values[column.id] || '', after: values[column.id] }));
       if (access && data.columns.some(column => (row.values[column.id] || '') !== values[column.id] && !access.editableColumnIds.includes(column.id))) fail(403, 'You cannot edit one of these columns. Ask the developer to update Control.', 'edit_scope_required');
-      if (changes.length) await recordWorkspaceChange(db, project.id, actor, 'record_updated', row.values[data.columns[0].id] || 'Client record', changes);
+      if (role === 'mediator') {
+        access = await validateRecordAccess(db, project, actor, row, changes);
+        if (changes.length && (body.suggest === true || changes.some(c => access.reviewColumnIds.includes(c.id)))) {
+          await propose(db, project, actor, body, {kind:'record',rowId:row.id,label:row.values[data.columns[0].id]||'Client record',schemaVersion:data.schemaVersion,baseVersion:row.version||0,changes});
+          return result({ ...await projectForAccount(db,project,actor,publicProject), suggestionPending:true },202);
+        }
+      }
+      await revision(db,project,actor,row.id,changes,data);
+      if (changes.length) await recordWorkspaceChange(db, project.id, actor, 'record_updated', row.values[data.columns[0].id] || 'Client record', changes.map(({id,...change})=>change));
       row.values = values;
       row.version = (row.version || 0) + 1;
     } else if (method === 'POST' && role === 'developer' && !rowId) {
@@ -377,7 +389,8 @@ async function api(db, request, response, path, body) {
     } else {
       fail(403, 'This action requires developer access.');
     }
-    return result({ ...await updateData(db, project, data), ...await editAccessForAccount(db, { ...project, data: JSON.stringify(data) }, actor) });
+    await updateData(db, project, data);
+    return result(await projectForAccount(db, { ...project, data: JSON.stringify(data) }, actor, publicProject));
   }
   fail(403, 'This action requires developer access.');
 }
@@ -400,7 +413,7 @@ export default async function handleApi(request, response) {
       response.statusCode = 200;
       return response.end(JSON.stringify(identityConfig()));
     }
-    const body = method === 'GET' ? null : await readBody(request);
+    const body = method === 'GET' ? null : await readBody(request, path);
     const write = method !== 'GET' || path === '/api/developer/workspace' || path === '/api/mediator/session' || path.startsWith('/api/account/') || path.startsWith('/api/workspaces/');
     const { status, data } = await withDatabase(db => {
       response.removeHeader('Set-Cookie');
@@ -414,6 +427,7 @@ export default async function handleApi(request, response) {
         .find(part => part.startsWith(prefix))?.slice(prefix.length);
       setCookie(request, response, name, rawToken, duration);
     }
+    if (data?.sourceCleanup) { await cleanupSourceFiles(data.sourceCleanup); delete data.sourceCleanup; }
     response.statusCode = status;
     response.end(JSON.stringify(data));
   } catch (error) {

@@ -1,33 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-export async function canEditProject(db, project, owner) {
-  if (project.owner === owner) return true;
-  return Boolean(await db.get(`SELECT permissions.owner FROM project_edit_permissions AS permissions
-    JOIN project_members AS members ON members.owner = permissions.owner AND members.project_id = permissions.project_id
-    WHERE permissions.owner = ? AND permissions.project_id = ? AND permissions.can_edit = 1`, owner, project.id));
-}
-
-export async function projectForAccount(db, project, owner, publicProject) {
-  return { ...publicProject(project), ...await editAccessForAccount(db, project, owner) };
-}
-
-export async function editAccessForAccount(db, project, owner) {
-  const data = JSON.parse(project.data);
-  const enabled = await canEditProject(db, project, owner);
-  const controls = project.owner === owner ? null : await db.get('SELECT * FROM project_edit_controls WHERE owner = ? AND project_id = ?', owner, project.id);
-  const selectedColumns = controls?.column_ids === null || !controls ? null : new Set(JSON.parse(controls.column_ids));
-  const editableColumnIds = enabled ? data.columns.filter(column => !selectedColumns || selectedColumns.has(column.id)).map(column => column.id) : [];
-  const selectedRows = controls?.row_mode === 'selected' ? new Set(JSON.parse(controls.row_ids)) : null;
-  const editableRowIds = !enabled ? [] : selectedRows ? data.rows.filter(row => selectedRows.has(row.id)).map(row => row.id) : null;
-  return { canEdit: enabled && editableColumnIds.length > 0 && (editableRowIds === null || editableRowIds.length > 0), editableColumnIds, editableRowIds };
-}
-
+import { canEditProject, projectForAccount, editAccessForAccount, viewAccess, reviewAccess } from './workspace-access.mjs';
+export { canEditProject, projectForAccount, editAccessForAccount } from './workspace-access.mjs';
 async function controlMember(db, project, owner) {
   const grant = await db.get('SELECT * FROM project_edit_permissions WHERE owner = ? AND project_id = ?', owner, project.id);
   const controls = await db.get('SELECT * FROM project_edit_controls WHERE owner = ? AND project_id = ?', owner, project.id);
   const data = JSON.parse(project.data);
   const columnIds = controls?.column_ids === null || !controls ? data.columns.map(column => column.id) : JSON.parse(controls.column_ids).filter(id => data.columns.some(column => column.id === id));
-  return { id: owner, ...await person(db, owner), enabled: grant?.can_edit === 1, columnIds, rowMode: controls?.row_mode || 'all', rowIds: controls ? JSON.parse(controls.row_ids).filter(id => data.rows.some(row => row.id === id)) : [], revision: controls?.revision || 'legacy:' + (grant?.updated_at || 0) };
+  return { view: await viewAccess(db, project, owner), review: await reviewAccess(db, project, owner), id: owner, ...await person(db, owner), enabled: grant?.can_edit === 1, columnIds, rowMode: controls?.row_mode || 'all', rowIds: controls ? JSON.parse(controls.row_ids).filter(id => data.rows.some(row => row.id === id)) : [], revision: controls?.revision || 'legacy:' + (grant?.updated_at || 0) };
 }
 
 export async function recordWorkspaceChange(db, projectId, actor, kind, label, details = []) {
@@ -103,6 +83,11 @@ export async function handleWorkspaceControls(db, request, path, body, auth) {
       || !Array.isArray(body.columnIds) || !Array.isArray(body.rowIds) || body.columnIds.length > 20 || body.rowIds.length > 200
       || body.columnIds.some(id => typeof id !== 'string' || !data.columns.some(column => column.id === id))
       || body.rowIds.some(id => typeof id !== 'string' || !data.rows.some(row => row.id === id))) fail(400, 'Choose valid columns and rows from this workspace.');
+    const validIds = (ids, list) => Array.isArray(ids) && ids.length <= list.length && ids.every(id => list.some(item => item.id === id));
+    if (body.view && (!validIds(body.view.columnIds, data.columns) || !['all','selected'].includes(body.view.rowMode) || !validIds(body.view.rowIds, data.rows))) fail(400, 'Choose valid visible fields and rows.');
+    if (body.review && (!['off','all','selected'].includes(body.review.mode) || !validIds(body.review.columnIds, data.columns) || typeof body.review.pipeline !== 'boolean')) fail(400, 'Choose a valid review mode.');
+    if (body.view) await db.run(`INSERT INTO project_view_controls (owner,project_id,settings) VALUES (?,?,?) ON CONFLICT(owner,project_id) DO UPDATE SET settings=excluded.settings`, target, projectId, JSON.stringify(body.view));
+    if (body.review) await db.run(`INSERT INTO project_review_controls (owner,project_id,settings) VALUES (?,?,?) ON CONFLICT(owner,project_id) DO UPDATE SET settings=excluded.settings`, target, projectId, JSON.stringify(body.review));
     const columnIds = [...new Set(body.columnIds)];const rowIds = body.rowMode === 'all' ? [] : [...new Set(body.rowIds)];
     if (body.enabled && (!columnIds.length || body.rowMode === 'selected' && !rowIds.length)) fail(400, 'Select at least one column and one row before allowing editing.');
     await db.run(`INSERT INTO project_edit_permissions (owner, project_id, can_edit, updated_at) VALUES (?, ?, ?, ?)

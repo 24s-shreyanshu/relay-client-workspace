@@ -65,6 +65,48 @@ const schema = `
   CREATE TABLE IF NOT EXISTS login_limits (
     address TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires BIGINT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS workspace_settings (
+    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, shared_join INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE TABLE IF NOT EXISTS project_view_controls (
+    owner TEXT NOT NULL REFERENCES developer_accounts(owner), project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    settings TEXT NOT NULL, PRIMARY KEY (owner, project_id)
+  );
+  CREATE TABLE IF NOT EXISTS project_review_controls (
+    owner TEXT NOT NULL, project_id TEXT NOT NULL, settings TEXT NOT NULL,
+    PRIMARY KEY (owner, project_id), FOREIGN KEY (owner, project_id) REFERENCES project_members(owner, project_id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS workspace_invitations (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    token_hash TEXT UNIQUE NOT NULL, email TEXT NOT NULL, expires BIGINT NOT NULL,
+    state TEXT NOT NULL, initial_view TEXT NOT NULL, accepted_by TEXT, created_at BIGINT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS project_member_blocks (
+    owner TEXT NOT NULL REFERENCES developer_accounts(owner), project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    PRIMARY KEY(owner, project_id)
+  );
+  CREATE TABLE IF NOT EXISTS change_requests (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    actor TEXT NOT NULL REFERENCES developer_accounts(owner), payload TEXT NOT NULL, state TEXT NOT NULL,
+    revision TEXT NOT NULL, created_at BIGINT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS record_revisions (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    actor TEXT NOT NULL REFERENCES developer_accounts(owner), payload TEXT NOT NULL, reverted INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS lead_workflows (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, row_id TEXT NOT NULL, payload TEXT NOT NULL,
+    PRIMARY KEY(project_id, row_id)
+  );
+  CREATE TABLE IF NOT EXISTS workspace_sources (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL, mime TEXT NOT NULL, digest TEXT NOT NULL, location TEXT NOT NULL, size INTEGER NOT NULL,
+    created_at BIGINT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS workspace_imports (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    summary TEXT NOT NULL
+  );
   CREATE INDEX IF NOT EXISTS projects_owner ON projects (owner);
   CREATE INDEX IF NOT EXISTS developer_sessions_expires ON developer_sessions (expires);
   CREATE INDEX IF NOT EXISTS mediator_sessions_project ON mediator_sessions (project_id);

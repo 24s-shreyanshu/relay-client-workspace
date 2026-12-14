@@ -11,6 +11,7 @@ const files = new Map([
   ['/identity.js', ['identity.js', 'text/javascript; charset=utf-8']],
   ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
   ['/heading.woff2', ['heading.woff2', 'font/woff2']],
+  ...['workflows.js','import-ui.js','vendor/import-parser.js','vendor/pdf.worker.min.mjs'].map(f=>['/'+f,[f,'text/javascript; charset=utf-8']]),
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/dm-sans.woff2', ['dm-sans.woff2', 'font/woff2']],
