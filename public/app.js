@@ -1,3 +1,4 @@
+import { workflowShowcase, mountWorkflowShowcase } from '/workflow-showcase.js';
 import { createWorkflows } from '/workflows.js';
 import { prepareIdentity, googleSignIn, sendPhoneCode, identityError } from '/identity.js';
 const app = document.querySelector('#app');
@@ -616,31 +617,16 @@ function renderLanding() {
         </div>
         <p class="privacy-note">${icon('lock', 14)} Client details are available after sign-in.</p>
       </div>
-      <div class="workstation" aria-label="Example of a shared WorkManaGVi project">
-        <div class="station-toolbar"><span class="station-lights" aria-hidden="true"><i></i><i></i><i></i></span><span>EXAMPLE WORKSPACE</span><span class="station-lock">${icon('lock', 12)} Project access</span></div>
-        <div class="station-body">
-          <div class="station-sidebar" aria-hidden="true">${icon('folder', 17)}${icon('table', 17)}${icon('users', 17)}${icon('lock', 17)}</div>
-          <div class="station-content">
-            <div class="station-project"><div><span class="station-label">PROJECT / WEBSITE LAUNCH</span><h2>The work, in view.</h2></div><span class="station-status">In progress</span></div>
-            <div class="station-table">
-              <div class="station-row station-table-head"><span>RECORD</span><span>STATUS</span><span>ACCESS</span></div>
-              <div class="station-row"><span>Project brief</span><span class="station-complete">Ready</span><span>Shared</span></div>
-              <div class="station-row"><span>Client details</span><span class="station-complete">Ready</span><span>Shared</span></div>
-              <div class="station-row"><span>Delivery review</span><span class="station-pending">In progress</span><span>Shared</span></div>
-            </div>
-            <div class="station-handoff"><div>${icon('shield', 16)}<span>Developer</span></div><span class="handoff-connection" aria-hidden="true"><i></i></span><div>${icon('user', 16)}<span>Mediator</span></div></div>
-            <div class="station-bottom">${icon('circleCheck', 13)} One project. Shared progress.</div>
-          </div>
-        </div>
-      </div>
+      ${workflowShowcase()}
     </section>
     <section class="landing-features" id="how-it-works" aria-label="How WorkManaGVi works">
-      <article><span class="feature-icon">${icon('table', 21)}</span><div><h2>STRUCTURE YOUR DATA</h2><p>Name your fields, choose their types, and keep client details organized.</p></div></article>
-      <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>CONTROL PROJECT ACCESS</h2><p>Invite your mediator with a project ID and password.</p></div></article>
-      <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>TRACK THE NEXT STEP</h2><p>Update records and track progress together in one place.</p></div></article>
+      <article><span class="feature-icon">${icon('table', 21)}</span><div><h2>STRUCTURE YOUR DATA</h2><p>Import leads, map your fields, and check records before adding them to your workspace.</p></div></article>
+      <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>CONTROL PROJECT ACCESS</h2><p>Choose what each mediator can view, edit, or suggest for review.</p></div></article>
+      <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>TRACK THE NEXT STEP</h2><p>Assign follow-ups and keep each lead moving through a clear pipeline.</p></div></article>
     </section>
     <footer class="landing-footer"><span>WorkManaGVi. Your work, in flow.</span><button class="intro-replay" type="button" data-action="replay-intro">Watch introduction ${icon('external', 13)}</button><a href="/workspaces">Your workspace ${icon('external', 14)}</a></footer>
   </main>`;
+  mountWorkflowShowcase(document.querySelector('.workflow-showcase'));
 }
 
 function authStory() {

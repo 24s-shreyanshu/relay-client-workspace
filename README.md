@@ -55,3 +55,5 @@ Existing editing grants keep their prior access until the developer configures C
 ## Workspace workflows
 
 WorkManaGVi now includes private viewing scopes, email-bound invitations, edit approvals and restoration, an assigned lead pipeline with in-app follow-ups, and self-service CSV/XLSX/selectable-text PDF imports. See [workflow behavior and limits](docs/WORKFLOWS.md). Run `npm run build` before serving to generate the local browser import parser and PDF worker; Vercel runs this build automatically.
+
+The public homepage also includes a lightweight 12-second workflow video with four selectable chapters: Import, Control, Review, and Follow up. It uses example data, offers pause/play, pauses out of view, and defaults to a still poster for reduced motion. See `motion/README.md` for rendering instructions.

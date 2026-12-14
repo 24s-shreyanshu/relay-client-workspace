@@ -10,7 +10,8 @@
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs",
     "build": "node build.mjs",
-    "render:intro": "node scripts/render-intro.mjs"
+    "render:intro": "node scripts/render-intro.mjs",
+    "render:workflow": "node scripts/render-workflow.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",

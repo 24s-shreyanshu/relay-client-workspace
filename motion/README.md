@@ -26,3 +26,9 @@ ffmpeg -i public/workmanagvi-intro.mp4 -i work/rebrand/intro-score.wav -c:v copy
 Replace the corresponding public MP4 with the muxed result; repeat for the portrait version. Set PLAYWRIGHT_MODULE to a local module path if Playwright is installed in a separate tools directory. CHROME_PATH overrides /usr/bin/chromium.
 
 Outputs: 1600×900 and 960×1280, H.264 yuv420p, 60 fps, 7.4 seconds, AAC stereo. The W SVG and ICO favicon use the same continuous route drawn in the film. The poster is extracted from the final brand frame.
+
+## Homepage workflow film
+
+The old static workstation illustration is replaced by a 12-second, four-chapter product tour (1000×820, H.264, 30 fps, no audio). It uses only synthetic sample records. Chapters demonstrate import previews, scoped mediator editing, developer approval and assigned follow-ups. The visuals are an illustrative workflow, not a recording of a real account.
+
+Render with `npm run render:workflow` (the same Playwright and Chromium requirements apply). The interactive wrapper in public/workflow-showcase.js provides pause/play, chapter selection, viewport/background pausing, startup-intro coordination, a static reduced-motion default and a poster fallback on media failure.
