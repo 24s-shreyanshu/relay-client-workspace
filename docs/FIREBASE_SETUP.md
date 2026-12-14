@@ -1,6 +1,6 @@
-# Google sign-in for ScopeGivi
+# Google sign-in for WorkManaGVi
 
-Everyone signs in with Google before choosing Developer or Mediator. Firebase verifies Google identities. Project data and workspace permissions remain in ScopeGivi's private database.
+Everyone signs in with Google before choosing Developer or Mediator. Firebase verifies Google identities. Project data and workspace permissions remain in WorkManaGVi's private database.
 
 ## Firebase setup
 
@@ -24,7 +24,7 @@ Keep the Firebase authDomain, such as `relay-b6ecc.firebaseapp.com`. A service-a
 
 ## Existing accounts
 
-Use the Google account previously connected to ScopeGivi. It opens the same workspaces. A user with an active unlinked legacy account session can upgrade it through Google sign-in. Otherwise, after signing in with Google, choose Recover existing workspaces and enter the previous username and password. Recovery is available only for older accounts without a connected sign-in identity, and it preserves client records.
+Use the Google account previously connected to WorkManaGVi. It opens the same workspaces. A user with an active unlinked legacy account session can upgrade it through Google sign-in. Otherwise, after signing in with Google, choose Recover existing workspaces and enter the previous username and password. Recovery is available only for older accounts without a connected sign-in identity, and it preserves client records.
 
 ## Verify
 

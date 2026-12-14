@@ -1,6 +1,6 @@
-# ScopeGivi
+# WorkManaGVi
 
-ScopeGivi gives developers and mediators a private shared client workspace. Everyone signs in with Google at `/workspaces` first, then chooses Developer or Mediator. Developers create projects and configure client tables. Mediators join with the project ID and password shared by a developer. Both roles can return to their saved workspaces from the same account.
+WorkManaGVi gives developers and mediators a private shared client workspace. Everyone signs in with Google at `/workspaces` first, then chooses Developer or Mediator. Developers create projects and configure client tables. Mediators join with the project ID and password shared by a developer. Both roles can return to their saved workspaces from the same account.
 
 ## Run locally
 
@@ -30,7 +30,7 @@ Run `npm test`. Tests use isolated SQLite databases and signed test identities a
 
 ## Branding
 
-The site uses the ScopeGivi SG monogram, SVG/ICO favicon, and a 2.9-second startup film. The intro plays once per tab, supports skipping, and respects reduced-motion preferences.
+The site uses an original WorkManaGVi W route mark, SVG/ICO favicon, and a 7.4-second cinematic startup film at 60 fps, with dedicated landscape and portrait edits. The intro plays once per tab, includes optional sound and a skip control, respects reduced-motion preferences, and can be replayed from the homepage footer. Motion source and rendering notes are in `motion/README.md`.
 
 ## Workspace card actions
 
@@ -54,4 +54,4 @@ Existing editing grants keep their prior access until the developer configures C
 
 ## Workspace workflows
 
-ScopeGivi now includes private viewing scopes, email-bound invitations, edit approvals and restoration, an assigned lead pipeline with in-app follow-ups, and self-service CSV/XLSX/selectable-text PDF imports. See [workflow behavior and limits](docs/WORKFLOWS.md). Run `npm run build` before serving to generate the local browser import parser and PDF worker; Vercel runs this build automatically.
+WorkManaGVi now includes private viewing scopes, email-bound invitations, edit approvals and restoration, an assigned lead pipeline with in-app follow-ups, and self-service CSV/XLSX/selectable-text PDF imports. See [workflow behavior and limits](docs/WORKFLOWS.md). Run `npm run build` before serving to generate the local browser import parser and PDF worker; Vercel runs this build automatically.

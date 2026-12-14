@@ -71,7 +71,7 @@ function escape(value = '') {
 }
 
 function brand() {
-  return '<span class="brand"><svg class="brand-mark" width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M29 17H19L13 23V27L19 32H24L30 37V41L24 47H13M51 19H42L36 25V39L42 45H52V33H45" stroke="#242524" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="round"/></svg><span class="brand-wordmark">Scope<span class="brand-accent">Givi</span></span></span>';
+  return '<span class="brand"><svg class="brand-mark" width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 18 22 46 32 26 42 46 52 18" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="18" r="2.5" fill="currentColor"/><circle cx="52" cy="18" r="2.5" fill="currentColor"/></svg><span class="brand-wordmark">Work<span class="brand-accent">ManaGVi</span></span></span>';
 }
 
 function themeSwitch() {
@@ -598,7 +598,7 @@ function inputPassword(label, autocomplete, minimum = 8) {
 function renderLanding() {
   app.innerHTML = `<main class="landing" id="main-content">
     <header class="landing-nav">
-      <a class="brand-home" href="/" aria-label="ScopeGivi home">${brand()}</a>
+      <a class="brand-home" href="/" aria-label="WorkManaGVi home">${brand()}</a>
       <nav aria-label="Main navigation">
         ${themeSwitch()}
         <a class="nav-text" href="#how-it-works">How it works</a>
@@ -607,16 +607,16 @@ function renderLanding() {
     </header>
     <section class="landing-hero" aria-labelledby="entry-title">
       <div class="landing-copy">
-        <p class="eyebrow">THE CLIENT WORKSPACE</p>
-        <h1 id="entry-title">CLIENT WORK.<br><span>CLEAR DIRECTION.</span></h1>
-        <p class="landing-description">One place to organize your leads, shape your project, and keep every handoff moving.</p>
+        <p class="eyebrow">A CLEARER WAY TO WORK</p>
+        <h1 id="entry-title">YOUR WORK.<br><span>IN FLOW.</span></h1>
+        <p class="landing-description">Bring projects, client records, and follow-ups together. Give every handoff a clear direction.</p>
         <div class="landing-actions">
           <a href="/workspaces" class="button primary large-button">Get started ${icon('external', 18)}</a>
           <p class="entry-flow-note">Sign in with Google. Then choose Developer or Mediator.</p>
         </div>
         <p class="privacy-note">${icon('lock', 14)} Client details are available after sign-in.</p>
       </div>
-      <div class="workstation" aria-label="Example of a shared ScopeGivi project">
+      <div class="workstation" aria-label="Example of a shared WorkManaGVi project">
         <div class="station-toolbar"><span class="station-lights" aria-hidden="true"><i></i><i></i><i></i></span><span>EXAMPLE WORKSPACE</span><span class="station-lock">${icon('lock', 12)} Project access</span></div>
         <div class="station-body">
           <div class="station-sidebar" aria-hidden="true">${icon('folder', 17)}${icon('table', 17)}${icon('users', 17)}${icon('lock', 17)}</div>
@@ -634,12 +634,12 @@ function renderLanding() {
         </div>
       </div>
     </section>
-    <section class="landing-features" id="how-it-works" aria-label="How ScopeGivi works">
+    <section class="landing-features" id="how-it-works" aria-label="How WorkManaGVi works">
       <article><span class="feature-icon">${icon('table', 21)}</span><div><h2>STRUCTURE YOUR DATA</h2><p>Name your fields, choose their types, and keep client details organized.</p></div></article>
       <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>CONTROL PROJECT ACCESS</h2><p>Invite your mediator with a project ID and password.</p></div></article>
       <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>TRACK THE NEXT STEP</h2><p>Update records and track progress together in one place.</p></div></article>
     </section>
-    <footer class="landing-footer"><span>ScopeGivi. Built for the work between people.</span><a href="/workspaces">Your workspace ${icon('external', 14)}</a></footer>
+    <footer class="landing-footer"><span>WorkManaGVi. Your work, in flow.</span><button class="intro-replay" type="button" data-action="replay-intro">Watch introduction ${icon('external', 13)}</button><a href="/workspaces">Your workspace ${icon('external', 14)}</a></footer>
   </main>`;
 }
 
@@ -653,37 +653,45 @@ function authStory() {
   </section>`;
 }
 
-function playLogoIntro() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.HTMLDialogElement?.prototype.showModal) return;
+function playLogoIntro(replay = false) {
+  if (!window.HTMLDialogElement?.prototype.showModal || document.querySelector('.logo-intro[open]')) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced && !replay) return;
   try {
-    if (sessionStorage.getItem('scopegivi-intro-v1-seen')) return;
-    sessionStorage.setItem('scopegivi-intro-v1-seen', '1');
-  } catch {
-    // The introduction can still play if the browser disables session storage.
-  }
-
+    if (!replay && sessionStorage.getItem('workmanagvi-intro-v1-seen')) return;
+  } catch {}
   const intro = document.createElement('dialog');
   intro.className = 'logo-intro';
-  intro.setAttribute('aria-label', 'ScopeGivi logo introduction');
+  intro.setAttribute('aria-label', 'WorkManaGVi introduction');
   intro.innerHTML = `
-    <video src="/scopegivi-intro.mp4" muted playsinline aria-hidden="true"></video>
-    <button class="button intro-skip" type="button" autofocus>Skip intro ${icon('chevronRight', 15)}</button>
+    <video preload="auto" muted playsinline poster="/workmanagvi-intro-poster.webp" aria-label="Light streams organize into the WorkManaGVi W symbol, followed by the name and Your work. In flow.">
+      <source src="/workmanagvi-intro-portrait.mp4" type="video/mp4" media="(max-width: 600px)">
+      <source src="/workmanagvi-intro.mp4" type="video/mp4">
+    </video>
+    <div class="intro-controls"><button class="button intro-sound" type="button" aria-pressed="false">Sound off</button><button class="button intro-skip" type="button" autofocus>Skip intro ${icon('chevronRight', 15)}</button></div>
+    <span class="intro-counter" aria-hidden="true">01 / WORK, IN FLOW</span><span class="intro-progress" aria-hidden="true"><i></i></span>
   `;
-  const video = intro.querySelector('video');
-  video.muted = true;
-  const dismiss = () => { if (intro.open) intro.close(); };
-  const fallback = setTimeout(dismiss, 4600);
-  intro.addEventListener('close', () => {
-    clearTimeout(fallback);
-    video.pause();
-    intro.remove();
-  }, { once: true });
-  intro.querySelector('button').addEventListener('click', dismiss);
-  video.addEventListener('ended', dismiss, { once: true });
-  video.addEventListener('error', dismiss, { once: true });
-  document.body.append(intro);
-  intro.showModal();
-  video.play().catch(dismiss);
+  const video = intro.querySelector('video'),previousFocus=document.activeElement;
+  let dismissed=false,watchdog;
+  const dismiss = () => { if (intro.open && !intro.classList.contains('is-closing')) { intro.classList.add('is-closing');setTimeout(()=>{if(intro.open)intro.close();},220); } };
+  // Network failures must never trap a visitor; the clock starts only when the video plays.
+  const loadingTimeout=setTimeout(dismiss,12000);
+  video.addEventListener('playing',()=>{
+    clearTimeout(loadingTimeout);
+    try { sessionStorage.setItem('workmanagvi-intro-v1-seen','1'); } catch {}
+    intro.classList.add('is-playing');
+    watchdog=setTimeout(dismiss, Math.max(10000,((video.duration||7.4)+3)*1000));
+  },{once:true});
+  video.addEventListener('timeupdate',()=>intro.querySelector('.intro-progress i').style.transform=`scaleX(${video.currentTime/(video.duration||7.4)})`);
+  intro.addEventListener('close',()=>{
+    if(dismissed)return;dismissed=true;clearTimeout(loadingTimeout);clearTimeout(watchdog);video.pause();intro.remove();
+    try {sessionStorage.setItem('workmanagvi-intro-v1-seen','1');}catch{}
+    if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
+  },{once:true});
+  intro.querySelector('.intro-skip').addEventListener('click',dismiss);
+  intro.querySelector('.intro-sound').addEventListener('click',event=>{video.muted=!video.muted;event.currentTarget.textContent=video.muted?'Sound off':'Sound on';event.currentTarget.setAttribute('aria-pressed',String(!video.muted));});
+  video.addEventListener('ended',dismiss,{once:true});video.addEventListener('error',dismiss,{once:true});
+  document.body.append(intro);intro.showModal();video.play().catch(dismiss);
 }
 
 async function loadDeveloperWorkspace() {
@@ -711,7 +719,7 @@ function googleMark() {
   return `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6C44.4 38.03 46.98 31.92 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.8 23.8 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>`;
 }
 
-function identityButtons(link = false, divider = 'or use your ScopeGivi account', identities = []) {
+function identityButtons(link = false, divider = 'or use your WorkManaGVi account', identities = []) {
   if (!identityEnabled) return '';
   const hasGoogle = link && identities.some(item => item.provider === 'google.com');
   const hasPhone = link && identities.some(item => item.provider === 'phone');
@@ -744,7 +752,7 @@ async function finishIdentityConnection(provider) {
   const account = await renderAccountWorkspaces();
   const label = provider === 'phone' ? 'Phone' : 'Google';
   if (account.identities.some(item => item.provider === provider)) {
-    identityFeedback(`${label} connected successfully. You can use it to sign in to this ScopeGivi account.`);
+    identityFeedback(`${label} connected successfully. You can use it to sign in to this WorkManaGVi account.`);
   } else {
     identityFeedback(`${label} sign-in completed, but the connection could not be confirmed. Please try connecting again.`, 'error');
   }
@@ -818,10 +826,10 @@ function postGoogleDestination() {
 
 function renderAccountLogin(register = false, message = '') {
   app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
+    <div class="signin-header"><a href="/" class="brand-home" aria-label="WorkManaGVi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
     <div class="auth-layout">${authStory()}<div class="signin-card google-entry-card">
       <span class="auth-role-label">${icon('shield', 16)} STEP 1 / SIGN IN</span>
-      <h1>Sign in to ScopeGivi</h1>
+      <h1>Sign in to WorkManaGVi</h1>
       <p>Continue with Google to get started. You will choose Developer or Mediator after signing in.</p>
       ${message ? `<p class="entry-message" role="status">${escape(message)}</p>` : ''}
       <div class="identity-options"><button class="button secondary identity-google" type="button" data-action="identity-google" data-mode="login" ${identityEnabled ? '' : 'disabled'}>${googleMark()} Continue with Google</button></div>
@@ -839,8 +847,8 @@ async function renderAccountWorkspaces() {
   workspaceCards = data.workspaces;
   const name = account.identities.find(identity => identity.display_name)?.display_name || account.identities.find(identity => identity.email)?.email || account.identities.find(identity => identity.phone)?.phone || account.username;
   app.innerHTML = `<main class="workspace-hub" id="main-content">
-    <header class="hub-header"><a class="brand-home" href="/" aria-label="ScopeGivi home">${brand()}</a><div class="header-actions">${themeSwitch()}<button class="button secondary top-action" data-action="account-sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div></header>
-    <section class="hub-intro"><div><p class="eyebrow">YOUR SCOPEGIVI ACCOUNT</p><h1>All your workspaces.</h1><p class="hub-greeting">Signed in as ${escape(name)}. Pick up where you left off.</p></div></section>
+    <header class="hub-header"><a class="brand-home" href="/" aria-label="WorkManaGVi home">${brand()}</a><div class="header-actions">${themeSwitch()}<button class="button secondary top-action" data-action="account-sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div></header>
+    <section class="hub-intro"><div><p class="eyebrow">YOUR WORKMANAGVI ACCOUNT</p><h1>All your workspaces.</h1><p class="hub-greeting">Signed in as ${escape(name)}. Pick up where you left off.</p></div></section>
     <section class="role-section" aria-labelledby="role-title"><p class="eyebrow">STEP 2 / CHOOSE HOW TO WORK</p><h2 id="role-title">Developer or Mediator?</h2><div class="role-choices">
       <article class="role-choice"><span class="role-symbol">${icon('shield', 23)}</span><h3>Developer</h3><p>Create client tables, manage projects, and share work with mediators.</p><button class="button secondary" data-action="choose-developer">Continue as Developer ${icon('chevronRight', 15)}</button></article>
       <article class="role-choice"><span class="role-symbol mediator">${icon('users', 23)}</span><h3>Mediator</h3><p>Join an invited workspace, update client details, and keep work moving.</p><button class="button secondary" data-action="choose-mediator">Continue as Mediator ${icon('chevronRight', 15)}</button></article>
@@ -848,8 +856,8 @@ async function renderAccountWorkspaces() {
     <div id="hub-invitation"></div><div class="saved-workspaces-heading"><h2>Your workspaces</h2><p>Open a saved workspace below, or choose a role to create or join one.</p></div>
     <div class="hub-filterbar"><div class="hub-filters" role="group" aria-label="Filter workspaces"><button data-hub-filter="all" aria-pressed="true">All <span>${data.workspaces.length}</span></button><button data-hub-filter="developer" aria-pressed="false">Created <span>${data.workspaces.filter(item => item.role === 'developer').length}</span></button><button data-hub-filter="mediator" aria-pressed="false">Joined <span>${data.workspaces.filter(item => item.role === 'mediator').length}</span></button></div><label class="search hub-search">${icon('search', 16)}<input type="search" id="workspace-search" placeholder="Search workspaces" aria-label="Search workspaces"></label></div>
     <section id="workspace-cards" class="workspace-cards" aria-label="Your workspaces"></section><p class="hub-count" id="hub-count" aria-live="polite"></p>
-    <section class="hub-account"><div><p class="eyebrow">SIGN-IN & ACCESS</p><h2>Your work stays with your account.</h2><p>Join a workspace once with its project ID and password. It will appear here whenever you sign in, while you have access.</p></div><div class="hub-account-methods">${connectedMethods(account.identities)}${identityButtons(true, '', account.identities)}<p id="identity-feedback" class="identity-feedback" role="status" hidden></p>${identityEnabled || account.identities.length ? `<p class="field-hint">${account.identities.length ? 'Your connected sign-in methods are saved to this ScopeGivi account.' : 'Connect a sign-in method to keep the same workspaces when you use Google or your phone.'}</p>` : ''}</div></section>
-    <section class="hub-recovery"><div><h2>Have an older ScopeGivi account?</h2><p>Recover its workspaces using your previous username and password.</p></div><button class="button secondary" data-action="recover-workspaces">Recover existing workspaces</button></section>
+    <section class="hub-account"><div><p class="eyebrow">SIGN-IN & ACCESS</p><h2>Your work stays with your account.</h2><p>Join a workspace once with its project ID and password. It will appear here whenever you sign in, while you have access.</p></div><div class="hub-account-methods">${connectedMethods(account.identities)}${identityButtons(true, '', account.identities)}<p id="identity-feedback" class="identity-feedback" role="status" hidden></p>${identityEnabled || account.identities.length ? `<p class="field-hint">${account.identities.length ? 'Your connected sign-in methods are saved to this WorkManaGVi account.' : 'Connect a sign-in method to keep the same workspaces when you use Google or your phone.'}</p>` : ''}</div></section>
+    <section class="hub-recovery"><div><h2>Have an older WorkManaGVi account?</h2><p>Recover its workspaces using your previous username and password.</p></div><button class="button secondary" data-action="recover-workspaces">Recover existing workspaces</button></section>
   </main>`;
   let filter = 'all';
   const paint = () => {
@@ -989,7 +997,7 @@ function joinWorkspace() {
 }
 
 function recoverWorkspaces() {
-  openDialog('Recover existing workspaces', 'Use the credentials from your older ScopeGivi account. Its workspaces will be added to your current Google account.', `
+  openDialog('Recover existing workspaces', 'Use the credentials from your older WorkManaGVi account. Its workspaces will be added to your current Google account.', `
     <label class="field" for="recover-username">Previous username</label><input class="input" id="recover-username" name="username" required maxlength="32" autocomplete="username" autocapitalize="none">
     ${inputPassword('Previous password', 'current-password')}`, 'Recover workspaces', async form => {
       const result = await api('account/recover', 'POST', Object.fromEntries(new FormData(form)));
@@ -1223,6 +1231,7 @@ function setNavigation(open) {
 }
 
 const actions = {
+  'replay-intro': () => playLogoIntro(true),
   'account-login': () => renderAccountLogin(),
   'recover-workspaces': recoverWorkspaces,
   control: () => navigateWorkspaceSection('control'),

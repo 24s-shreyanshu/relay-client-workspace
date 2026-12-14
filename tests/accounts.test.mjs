@@ -26,7 +26,7 @@ test('Google-first workspaces enforce ownership, mediator permissions, presence 
  const socket=createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');const port=socket.address().port;await new Promise(r=>socket.close(r));
  const server=spawn(process.execPath,['--import','./tests/helpers/provider.mjs','server.mjs'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),RELAY_DATA_DIR:dir,DATABASE_URL:'',POSTGRES_URL:'',BLOB_READ_WRITE_TOKEN:'',BLOB_STORE_ID:'',VERCEL:'',FIREBASE_API_KEY:'isolated-public-key',FIREBASE_AUTH_DOMAIN:'scopegivi-test.firebaseapp.com',FIREBASE_PROJECT_ID:'scopegivi-test',FIREBASE_APP_ID:'isolated-app',IDENTITY_TEST_PUBLIC_JWK:JSON.stringify(jwk)},stdio:['ignore','pipe','pipe']});
  try {
-  await new Promise((resolve,reject)=>{server.stdout.on('data',d=>{if(d.toString().includes('ScopeGivi is ready'))resolve()});server.once('error',reject);server.once('exit',()=>reject(new Error('Server exited')))});
+  await new Promise((resolve,reject)=>{server.stdout.on('data',d=>{if(d.toString().includes('WorkManaGVi is ready'))resolve()});server.once('error',reject);server.once('exit',()=>reject(new Error('Server exited')))});
   const base='http://127.0.0.1:'+port;const alice=client(base),bob=client(base),guest=client(base),legacy=client(base);
   assert.equal((await guest('account/config')).data.providers.phone,false);
   assert.equal((await guest('account/workspaces')).status,401);

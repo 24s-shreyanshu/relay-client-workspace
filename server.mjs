@@ -16,8 +16,9 @@ const files = new Map([
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/dm-sans.woff2', ['dm-sans.woff2', 'font/woff2']],
   ['/favicon.ico', ['favicon.ico', 'image/x-icon']],
-  ['/scopegivi-mark.svg', ['scopegivi-mark.svg', 'image/svg+xml']],
-  ['/scopegivi-intro.mp4', ['scopegivi-intro.mp4', 'video/mp4']],
+  ['/workmanagvi-mark.svg', ['workmanagvi-mark.svg', 'image/svg+xml']],
+  ...['workmanagvi-intro.mp4','workmanagvi-intro-portrait.mp4'].map(f=>['/'+f,[f,'video/mp4']]),
+  ['/workmanagvi-intro-poster.webp',['workmanagvi-intro-poster.webp','image/webp']],
 ]);
 
 function serveVideo(request, response, content) {
@@ -57,4 +58,4 @@ createServer((request, response) => {
   if (file[1] === 'video/mp4') return serveVideo(request, response, content);
   response.writeHead(200, { 'Content-Type': file[1], 'Cache-Control': 'no-cache' });
   response.end(request.method === 'HEAD' ? undefined : content);
-}).listen(Number(process.env.PORT || 3000), '0.0.0.0', () => console.log('ScopeGivi is ready.'));
+}).listen(Number(process.env.PORT || 3000), '0.0.0.0', () => console.log('WorkManaGVi is ready.'));

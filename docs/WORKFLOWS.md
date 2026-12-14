@@ -1,4 +1,4 @@
-# ScopeGivi workspace workflows
+# WorkManaGVi workspace workflows
 
 Google sign-in remains the first step. Owners manage projects and members in the same existing workspace; existing client records are not migrated or replaced.
 
