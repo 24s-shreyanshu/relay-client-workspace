@@ -32,3 +32,7 @@ Outputs: 1600×900 and 960×1280, H.264 yuv420p, 60 fps, 7.4 seconds, AAC stereo
 The old static workstation illustration is replaced by a 12-second, four-chapter product tour (1000×820, H.264, 30 fps, no audio). It uses only synthetic sample records. Chapters demonstrate import previews, scoped mediator editing, developer approval and assigned follow-ups. The visuals are an illustrative workflow, not a recording of a real account.
 
 Render with `npm run render:workflow` (the same Playwright and Chromium requirements apply). The interactive wrapper in public/workflow-showcase.js provides pause/play, chapter selection, viewport/background pausing, startup-intro coordination, a static reduced-motion default and a poster fallback on media failure.
+
+## Top feature-photo strip
+
+A compact horizontal photo strip is positioned directly below the top navigation, above the existing video hero. The ten screenshots under public/features show five actual screens in Day and Dark themes, using isolated synthetic client records. The capture helper scripts/capture-feature-gallery.mjs uses the local test identity provider and never reads production projects. The strip uses a continuous CSS transform loop, pauses out of view, during the startup intro, on hover or when manually paused, and defaults to paused for reduced motion. An accessible photo viewer provides previous/next controls and original-image links.

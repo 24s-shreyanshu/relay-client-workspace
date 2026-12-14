@@ -1,3 +1,4 @@
+import { featureStrip, mountFeatureStrip } from '/feature-strip.js';
 import { workflowShowcase, mountWorkflowShowcase } from '/workflow-showcase.js';
 import { createWorkflows } from '/workflows.js';
 import { prepareIdentity, googleSignIn, sendPhoneCode, identityError } from '/identity.js';
@@ -606,6 +607,7 @@ function renderLanding() {
         <a class="button primary" href="/workspaces">Sign in ${icon('external', 16)}</a>
       </nav>
     </header>
+    ${featureStrip()}
     <section class="landing-hero" aria-labelledby="entry-title">
       <div class="landing-copy">
         <p class="eyebrow">A CLEARER WAY TO WORK</p>
@@ -627,6 +629,7 @@ function renderLanding() {
     <footer class="landing-footer"><span>WorkManaGVi. Your work, in flow.</span><button class="intro-replay" type="button" data-action="replay-intro">Watch introduction ${icon('external', 13)}</button><a href="/workspaces">Your workspace ${icon('external', 14)}</a></footer>
   </main>`;
   mountWorkflowShowcase(document.querySelector('.workflow-showcase'));
+  mountFeatureStrip(document.querySelector('.feature-strip'));
 }
 
 function authStory() {
