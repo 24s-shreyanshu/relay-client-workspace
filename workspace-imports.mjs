@@ -19,11 +19,15 @@ function plan(project,body){
  const data=JSON.parse(project.data);
  if(body.schemaVersion!==data.schemaVersion||body.rowsVersion!==(data.rowsVersion||0))fail(409,'The table changed. Refresh the import preview.');
  if(!Array.isArray(body.mapping)||!body.mapping.length||body.mapping.length>20||!Array.isArray(body.rows)||!body.rows.length||body.rows.length>1000)fail(400,'Choose fields and at least one row to import.');
- const columns=data.columns.map(c=>({...c})),mapping=[],targets=new Set();
+ const tableMode=body.tableMode??'append';
+ if(!['append','file'].includes(tableMode))fail(400,'Choose a valid import mode.');
+ if(tableMode==='file'&&data.rows.length)fail(409,'Create a table from a file in an empty workspace, or add records to this existing table.');
+ const columns=tableMode==='file'?[]:data.columns.map(c=>({...c})),mapping=[],targets=new Set(),names=new Set();
  for(const [i,m]of body.mapping.entries()){
-  if(!Number.isInteger(m.source)||m.source<0||m.source>=50)fail(400,'Choose valid source columns.');
+  if(!m||typeof m!=='object'||!Number.isInteger(m.source)||m.source<0||m.source>=50)fail(400,'Choose valid source columns.');
+  if(tableMode==='file'&&m.target!=='new')fail(400,'Automatic tables must use the file fields.');
   let c=columns.find(c=>c.id===m.target);
-  if(!c){if(m.target!=='new'||typeof m.name!=='string'||!m.name.trim()||m.name.trim().length>60||!['text','email','phone','date','status'].includes(m.type))fail(400,'Choose valid target fields.');c={id:'import-'+i+'-'+hash(m.name).slice(0,12),name:m.name.trim(),type:m.type};columns.push(c);}
+  if(!c){if(m.target!=='new'||typeof m.name!=='string'||!m.name.trim()||m.name.trim().length>60||!['text','email','phone','date','status'].includes(m.type))fail(400,'Choose valid target fields.');c={id:'import-'+i+'-'+hash(m.name).slice(0,12),name:m.name.trim(),type:m.type};if(tableMode==='file'&&names.has(c.name.toLowerCase()))fail(400,'Give each file field a unique name.');names.add(c.name.toLowerCase());columns.push(c);}
   if(targets.has(c.id))fail(400,'Map each destination field once.');targets.add(c.id);mapping.push({source:m.source,column:c});
  }
  if(columns.length>20)fail(400,'This workspace supports up to 20 columns. Map to existing fields or remove an unused field.');
@@ -39,8 +43,8 @@ function plan(project,body){
   for(const key of keys)seen.add(key);rows.push({values,sourceRow:r.sourceRow,...(r.page&&{page:r.page})});
  }
  if(data.rows.length+rows.length>200)errors.push({row:0,message:`This workspace has room for ${200-data.rows.length} more records; this import contains ${rows.length}.`});
- const fingerprint=hash(JSON.stringify({data,rows:body.rows,mapping:body.mapping,duplicateMode:body.duplicateMode,filename:body.filename,digest:body.digest}));
- return {data,columns,rows,summary:{add:rows.length,duplicates:duplicates.length,duplicateRows:duplicates,errors,newColumns:columns.length-data.columns.length},fingerprint};
+ const fingerprint=hash(JSON.stringify({data,rows:body.rows,mapping:body.mapping,duplicateMode:body.duplicateMode,tableMode,filename:body.filename,digest:body.digest}));
+ return {data,columns,rows,summary:{add:rows.length,duplicates:duplicates.length,duplicateRows:duplicates,errors,newColumns:tableMode==='file'?columns.length:columns.length-data.columns.length,tableMode},fingerprint};
 }
 function sourceFile(body){
  const source=body.source;
@@ -86,7 +90,7 @@ export async function handleImports(db,request,project,action,target,body){
   if(p.summary.errors.length)fail(400,'Fix the invalid rows before importing.');if(!p.rows.length)fail(400,'No new records to import.');
   const source=await saveSource(db,request,project,sourceFile(body));
   const rows=p.rows.map(r=>({id:randomUUID(),values:r.values,source:{id:source.id,filename:source.filename,row:r.sourceRow,...(r.page&&{page:r.page})}}));
-  const next={...p.data,columns:p.columns,rows:[...p.data.rows,...rows],rowsVersion:(p.data.rowsVersion||0)+1,schemaVersion:p.data.schemaVersion+(p.columns.length!==p.data.columns.length?1:0)};
+  const next={...p.data,columns:p.columns,rows:[...p.data.rows,...rows],rowsVersion:(p.data.rowsVersion||0)+1,schemaVersion:p.data.schemaVersion+(JSON.stringify(p.columns)!==JSON.stringify(p.data.columns)?1:0)};
   await db.run('UPDATE projects SET data=? WHERE id=?',JSON.stringify(next),project.id);
   const summary={added:rows.length,skipped:p.summary.duplicates,planHash:p.fingerprint};
   await db.run('INSERT INTO workspace_imports(id,project_id,summary) VALUES(?,?,?)',body.batchId,project.id,JSON.stringify(summary));return summary;

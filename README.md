@@ -59,3 +59,5 @@ WorkManaGVi now includes private viewing scopes, email-bound invitations, edit a
 The public homepage also includes a lightweight 12-second workflow video with four selectable chapters: Import, Control, Review, and Follow up. It uses example data, offers pause/play, pauses out of view, and defaults to a still poster for reduced motion. See `motion/README.md` for rendering instructions.
 
 A narrow scrolling photo strip sits directly below the public navigation and above the hero. It illustrates five app features with large-type vector previews and synthetic demo data, with Day/Dark assets and a high-contrast ink gradient, without visible controls. The animated workflow tour remains in the hero.
+
+Developers can use **Upload CSV / PDF** beside **Edit table**. Empty workspaces automatically build fields from the file headers, preview the records, and save the new table on confirmation. Existing tables keep their records and use the add-records flow. Selectable-text table PDFs are supported; scanned PDFs need OCR or conversion first.

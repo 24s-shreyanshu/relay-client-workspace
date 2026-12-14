@@ -24,6 +24,8 @@ My work today includes own open follow-ups, due today, overdue and unassigned fi
 
 ## Imports and private originals
 
+**Upload CSV / PDF** is available beside Edit table in the developer workspace. In an empty workspace, **Create table automatically from file headers** preserves the file’s field names and order, detects compatible field types, and replaces the starter columns only when the reviewed import is confirmed. The table and its records are saved together. Blank, duplicate, overlong, or excess headers are rejected with guidance; arbitrary status values stay text instead of being discarded. A non-empty workspace uses **Add records to the existing table** and cannot be replaced through automatic creation.
+
 Import leads accepts CSV, XLSX worksheets and selectable-text table PDFs up to 2 MB. Parsing occurs locally in the browser. Preview supports 1,000 rows and 50 source columns. Preview cells are editable, rows can be excluded, and source columns map to existing fields or new typed fields. Server validation enforces email, date, status and length rules, table capacity and duplicate checks. The existing workspace limits remain 200 records and 20 columns. PDF extraction is approximate and must be manually reviewed; image-only PDFs need OCR or conversion first. No AI or third-party OCR service receives the file.
 
 Duplicates match email, normalized phone, website domain or exact rows when no identity field is available. Skip is the default; intentional duplicate inclusion is available. Preview fingerprints and table versions prevent saving stale mappings. Import batch IDs make confirmation retries idempotent. Unmapped Status fields start as New.

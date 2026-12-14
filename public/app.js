@@ -236,6 +236,7 @@ function table() {
       <div><h2 id="records-title">Client records</h2><p>${count} ${count === 1 ? 'row' : 'rows'} <span>·</span> ${project.columns.length} ${project.columns.length === 1 ? 'column' : 'columns'}</p></div>
       ${isMediator ? '' : `<div class="table-actions">
         <button class="button secondary" data-action="control">${icon('sliders', 17)} Control</button>
+        <a class="button secondary" href="/developer?workspace=${encodeURIComponent(project.id)}&view=import">${icon('table', 17)} Upload CSV / PDF</a>
         <button class="button secondary" data-action="layout">${icon('sliders', 17)} Edit table</button>
         <button class="button primary" data-action="add">${icon('plus', 18)} Add client</button>
       </div>`}
