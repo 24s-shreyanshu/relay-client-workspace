@@ -10,7 +10,7 @@ const path = (photo, theme) => `/features/${photo.id}-${theme}.webp`;
 export function featureStrip() {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'day';
   return `<section class="feature-strip" tabindex="0" aria-label="Feature previews. Motion pauses while focused.">
-    <div class="feature-strip-window" aria-hidden="true"><div class="feature-strip-track">${Array.from({ length: 3 }, () => `<div class="feature-strip-group">${photos.map((photo, index) => `<div class="feature-strip-photo" data-strip-photo="${index}"><img src="${path(photo, theme)}" alt="" width="156" height="64" decoding="async"><span>${photo.name}</span></div>`).join('')}</div>`).join('')}</div></div>
+    <div class="feature-strip-window" aria-hidden="true"><div class="feature-strip-track">${Array.from({ length: 3 }, () => `<div class="feature-strip-group">${photos.map((photo, index) => `<div class="feature-strip-photo" data-strip-photo="${index}"><img src="${path(photo, theme)}" alt="" width="195" height="80" decoding="async"><span>${photo.name}</span></div>`).join('')}</div>`).join('')}</div></div>
     <p class="visually-hidden">Sample screenshots of client records, access controls, edit reviews, follow-ups, and import previews.</p>
   </section>`;
 }
