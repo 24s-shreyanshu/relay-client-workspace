@@ -47,6 +47,9 @@ test('Private viewing, approval, rollback, invitations, pipeline and private imp
   assert.equal((await bob(root+'/pipeline/'+p.rows[0].id,'PUT',follow)).status,202);
   review=(await alice(root+'/reviews')).data.reviews.find(r=>r.kind==='pipeline');await alice(root+'/reviews/'+review.id,'PATCH',{revision:review.revision,action:'approve'});
   assert.equal((await bob(root+'/pipeline')).data.rows[0].stage,'Won');
+  control=(await alice(root+'/control')).data;member=control.people.find(p=>p.id===bobId);
+  await alice(root+'/control/'+bobId,'PUT',{...settings,expectedRevision:member.revision,view:{...settings.view,columnIds:['status']}});
+  assert.equal(JSON.stringify((await bob(root+'/reviews')).data).includes('Visible client'),false,'Suggestion labels respect newly hidden names');
   let invitation=(await alice(root+'/invitations','POST',{email:'carol@example.invalid',days:1,initialView:'none'})).data;
   assert.equal((await bob('account/invitations/'+invitation.token)).status,404);assert.equal((await carol('account/invitations/'+invitation.token+'/accept')).status,405);
   assert.equal((await carol('account/invitations/'+invitation.token+'/accept','POST',{})).status,200);

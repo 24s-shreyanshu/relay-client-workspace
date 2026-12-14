@@ -137,7 +137,7 @@ export async function handleFeatures(db,request,path,body,auth){
  if(action==='reviews'){
   if(method==='GET'&&!target){
    const rows=isOwner?await db.all('SELECT * FROM change_requests WHERE project_id=? ORDER BY created_at DESC,id DESC LIMIT 500',id):await db.all('SELECT * FROM change_requests WHERE project_id=? AND actor=? ORDER BY created_at DESC,id DESC LIMIT 500',id,owner);
-   const reviews=[];for(const r of rows){const p=JSON.parse(r.payload);if(!isOwner&&(!view.rowIds.includes(p.rowId)||p.kind==='record'&&p.changes.some(c=>!view.columnIds.includes(c.id))))continue;reviews.push({id:r.id,actor:(await person(db,r.actor)).name,state:r.state,revision:r.revision,createdAt:Number(r.created_at),...p});}
+   const reviews=[];for(const r of rows){const p=JSON.parse(r.payload);if(!isOwner&&(!view.rowIds.includes(p.rowId)||p.kind==='record'&&p.changes.some(c=>!view.columnIds.includes(c.id))))continue;if(!isOwner)p.label=data.rows.find(row=>row.id===p.rowId)?.values[data.columns.find(c=>view.columnIds.includes(c.id))?.id]||'Client record';reviews.push({id:r.id,actor:(await person(db,r.actor)).name,state:r.state,revision:r.revision,createdAt:Number(r.created_at),...p});}
    return auth.result({reviews,isOwner});
   }
   if(method==='PATCH'&&target){

@@ -370,8 +370,9 @@ async function api(db, request, response, path, body) {
       if (role === 'mediator') {
         access = await validateRecordAccess(db, project, actor, row, changes);
         if (changes.length && (body.suggest === true || changes.some(c => access.reviewColumnIds.includes(c.id)))) {
-          await propose(db, project, actor, body, {kind:'record',rowId:row.id,label:row.values[data.columns[0].id]||'Client record',schemaVersion:data.schemaVersion,baseVersion:row.version||0,changes});
-          return result({ ...await projectForAccount(db,project,actor,publicProject), suggestionPending:true },202);
+          const visible=await projectForAccount(db,project,actor,publicProject);
+          await propose(db, project, actor, body, {kind:'record',rowId:row.id,label:visible.rows.find(r=>r.id===row.id)?.values[visible.columns[0]?.id]||'Client record',schemaVersion:data.schemaVersion,baseVersion:row.version||0,changes});
+          return result({ ...visible, suggestionPending:true },202);
         }
       }
       await revision(db,project,actor,row.id,changes,data);
