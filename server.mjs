@@ -18,6 +18,7 @@ const files = new Map([
   ['/favicon.ico', ['favicon.ico', 'image/x-icon']],
   ['/workmanagvi-mark.svg', ['workmanagvi-mark.svg', 'image/svg+xml']],
   ...['workmanagvi-workflow.mp4','workmanagvi-intro.mp4','workmanagvi-intro-portrait.mp4'].map(f=>['/'+f,[f,'video/mp4']]),
+  ...['clients','control','reviews','followups','imports'].flatMap(id=>['day','dark'].map(theme=>['/features/'+id+'-'+theme+'.webp',['features/'+id+'-'+theme+'.webp','image/webp']])),
   ['/workmanagvi-workflow-poster.webp',['workmanagvi-workflow-poster.webp','image/webp']],
   ['/workmanagvi-intro-poster.webp',['workmanagvi-intro-poster.webp','image/webp']],
 ]);
