@@ -154,14 +154,22 @@ const navigation = [
 ];
 
 function sidebar() {
-  const links = isMediator ? navigation.filter(n=>['clients','reviews','pipeline','today'].includes(n[0])) : navigation;
+  const primaryKeys = isMediator ? ['clients','today','reviews'] : ['overview','clients','today','reviews'];
+  const secondaryKeys = isMediator ? ['pipeline'] : ['pipeline','history','import'];
+  const accessKeys = isMediator ? [] : ['control','access'];
+  const navButton = key => { const [,symbol,label] = navigation.find(n=>n[0]===key);return `<button class="nav-link ${section===key?'active':''}" data-section="${key}" ${section===key?'aria-current="page"':''}>${icon(symbol)} <span>${label}</span></button>`; };
+  const moreOpen = [...secondaryKeys,...accessKeys].includes(section);
   return `<aside class="sidebar" id="sidebar">
     <div class="sidebar-top">${brand()}<button class="mobile-close icon-button" aria-label="Close navigation" data-action="close-nav">${icon('x')}</button></div>
     <a class="nav-link workspace-home" href="/workspaces">${icon('grid', 17)} <span>All workspaces</span></a>
     ${isMediator ? '' : `<button class="button sidebar-create" data-action="create">${icon('plus', 18)} New project</button>`}
     ${project ? `<nav aria-label="Workspace">
       <p class="nav-label">WORKSPACE</p>
-      ${links.map(([key, symbol, label]) => `<button class="nav-link ${section === key ? 'active' : ''}" data-section="${key}" ${section === key ? 'aria-current="page"' : ''}>${icon(symbol)} <span>${label}</span></button>`).join('')}
+      ${primaryKeys.map(navButton).join('')}
+      <details class="workspace-more" ${moreOpen?'open':''}>
+        <summary class="nav-link nav-disclosure">${icon('more')}<span>More tools</span>${icon('chevronDown',14)}</summary>
+        <div class="workspace-more-links"><p class="nav-group-label">Work tools</p>${secondaryKeys.map(navButton).join('')}${accessKeys.length?`<p class="nav-group-label">People & access</p>${accessKeys.map(navButton).join('')}`:''}</div>
+      </details>
     </nav>` : ''}
     <nav class="project-nav" aria-label="Projects">
       <p class="nav-label">PROJECTS</p>
@@ -196,7 +204,6 @@ function hero() {
       <p class="hero-id"><i></i> PROJECT ${escape(project.code)}</p>
       <h1>${escape(project.name)}</h1>
       <p class="hero-description">Manage client details and track progress with your mediator.</p>
-      <button class="button hero-action" data-action="share">${icon('link', 17)} Share project</button>
     </div>
   </section>`;
 }
@@ -235,10 +242,16 @@ function table() {
     <div class="table-heading">
       <div><h2 id="records-title">Client records</h2><p>${count} ${count === 1 ? 'row' : 'rows'} <span>·</span> ${project.columns.length} ${project.columns.length === 1 ? 'column' : 'columns'}</p></div>
       ${isMediator ? '' : `<div class="table-actions">
-        <button class="button secondary" data-action="control">${icon('sliders', 17)} Control</button>
-        <a class="button secondary" href="/developer?workspace=${encodeURIComponent(project.id)}&view=import">${icon('table', 17)} Upload CSV / PDF</a>
-        <button class="button secondary" data-action="layout">${icon('sliders', 17)} Edit table</button>
         <button class="button primary" data-action="add">${icon('plus', 18)} Add client</button>
+        <details class="table-tools">
+          <summary class="button secondary" aria-label="More table actions">${icon('more',18)} More ${icon('chevronDown',13)}</summary>
+          <div class="table-tools-menu" aria-label="Table actions">
+            <a href="/developer?workspace=${encodeURIComponent(project.id)}&view=import">${icon('table',17)} Upload CSV / PDF</a>
+            <button type="button" data-action="layout">${icon('sliders',17)} Edit table</button>
+            <button type="button" data-action="control">${icon('shield',17)} Control</button>
+            <button type="button" data-action="share">${icon('link',17)} Share project</button>
+          </div>
+        </details>
       </div>`}
     </div>
     <p id="workspace-readonly" class="workspace-readonly" role="status" ${canEditRows() ? 'hidden' : ''}>${icon('lock', 15)} View only. The developer must allow editing before you can change client records or statuses.</p>
@@ -895,7 +908,7 @@ function workspaceCard(item) {
         </div>
       </div>
     </div><p class="eyebrow">${escape(item.code)}</p><h2><a class="workspace-card-link" href="${url}">${escape(item.name)}</a></h2>
-    <div class="workspace-card-bottom"><span>${item.recordCount} client ${item.recordCount === 1 ? 'record' : 'records'}</span>${owner ? `<a class="workspace-card-control button secondary" href="${url}&view=control" aria-label="Control ${escape(item.name)}">${icon('sliders', 14)} Control</a>` : ''}<span>Open workspace ${icon('external', 15)}</span></div>
+    <div class="workspace-card-bottom"><span>${item.recordCount} client ${item.recordCount === 1 ? 'record' : 'records'}</span><span>Open workspace ${icon('external', 15)}</span></div>
   </article>`;
 }
 
@@ -959,8 +972,17 @@ function leaveWorkspace(button) {
   }, { danger: true });
 }
 
+function closeTableTools(restoreFocus=false) {
+  document.querySelectorAll('.table-tools[open]').forEach(details=>{details.open=false;if(restoreFocus)details.querySelector('summary').focus({preventScroll:true});});
+}
 document.addEventListener('click', event => {
   if (!event.target.closest('.workspace-card-actions')) closeWorkspaceMenus();
+  if (!event.target.closest('.table-tools')) closeTableTools();
+  else if (event.target.closest('.table-tools-menu button, .table-tools-menu a')) closeTableTools(true);
+});
+document.addEventListener('focusin', event => { if(!event.target.closest('.table-tools'))closeTableTools(); });
+document.addEventListener('keydown', event => {
+  if(event.key==='Escape'&&document.querySelector('.table-tools[open]')){event.preventDefault();event.stopPropagation();closeTableTools(true);}
 });
 document.addEventListener('keydown', event => {
   const openMenu = document.querySelector('.workspace-menu:not([hidden])');
