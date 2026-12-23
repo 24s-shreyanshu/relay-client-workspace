@@ -18,6 +18,10 @@
     {
       "source": "/workspaces",
       "destination": "/index.html"
+    },
+    {
+      "source": "/request",
+      "destination": "/index.html"
     }
   ],
   "buildCommand": "npm run build"
