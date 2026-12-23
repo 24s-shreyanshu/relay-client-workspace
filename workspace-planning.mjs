@@ -2,7 +2,13 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { get } from "@vercel/blob";
 import { fail } from "./workspace-features.mjs";
-import { canEditProject, person } from "./workspace-access.mjs";
+import {
+  canEditProject,
+  manages,
+  person,
+  roleFor,
+  teammate,
+} from "./workspace-access.mjs";
 import { saveSource } from "./workspace-imports.mjs";
 const kinds = ["Goal", "Feature", "Task", "Fix", "Request", "Step"],
   priorities = ["Low", "Normal", "High", "Urgent"];
@@ -99,6 +105,31 @@ function event(s, actor, type, task, extra = {}) {
     ...extra,
   });
 }
+// Owners and admins manage every task.
+const isManager = (members, id) =>
+  members.some((m) => m.id === id && m.manager);
+// A small signal an open page checks to know whether tasks changed or a teammate wrote.
+export async function taskPulse(db, project, owner) {
+  const row = await db.get(
+    "SELECT data FROM project_planning WHERE project_id=?",
+    project.id,
+  );
+  if (!row) return { unread: 0, tasksVersion: 0 };
+  const s = JSON.parse(row.data),
+    tasksVersion = s.revision;
+  if (!s.settings.enabled || s.settings.archived)
+    return { unread: 0, tasksVersion };
+  const manager = manages(await roleFor(db, project, owner)),
+    ids = new Set(
+      s.tasks.filter((t) => visible(t, owner, manager)).map((t) => t.id),
+    );
+  return {
+    unread: s.notices.filter(
+      (n) => n.recipient === owner && !n.read && ids.has(n.taskId),
+    ).length,
+    tasksVersion,
+  };
+}
 function visible(t, owner, isOwner) {
   return (
     isOwner ||
@@ -118,25 +149,54 @@ function changed(t, body) {
 }
 function stale(s, body) {
   if (body.revision !== s.revision)
-    fail(409, "Project tools changed. Refresh before saving.");
+    fail(409, "Someone changed the tasks. Refresh and try again.");
 }
 function requireOwner(isOwner) {
-  if (!isOwner) fail(403, "Only the project owner can manage this tool.");
+  if (!isOwner) fail(403, "Only the owner or an admin can manage this tool.");
 }
 function active(s) {
   if (!s.settings.enabled)
-    fail(409, "The project owner needs to enable Tasks first.");
+    fail(409, "The owner or an admin needs to turn on Tasks first.");
   if (s.settings.archived)
     fail(
       409,
-      "Task planning is archived. The owner can reopen it in Project tools.",
+      "Tasks are paused. The owner or an admin can turn them on again.",
     );
 }
 function canUpdate(t, owner, isOwner, editing) {
   return (
     isOwner ||
-    (editing && t.assignee === owner && t.allowUpdates !== false && !t.archived)
+    (editing &&
+      !t.archived &&
+      (t.creator === owner ||
+        (t.assignee === owner && t.allowUpdates !== false)))
   );
+}
+// A member can link only to tasks they can see. Links to hidden tasks stay in place when they save.
+function memberLinks(s, body, owner, current) {
+  const seen = (id) => {
+    const t = s.tasks.find((t) => t.id === id);
+    return Boolean(t && visible(t, owner, false));
+  };
+  const next = { ...body };
+  for (const key of ["blockedBy", "relatedIds"]) {
+    if (body[key] === undefined) continue;
+    const chosen = unique(body[key], 10);
+    if (chosen.some((id) => !seen(id)))
+      fail(400, "Link to tasks you can see in this project.");
+    next[key] = [
+      ...chosen,
+      ...(current?.[key] || []).filter((id) => !seen(id)),
+    ];
+  }
+  for (const key of ["parentId", "duplicateOf"]) {
+    if (body[key] === undefined) continue;
+    if (body[key] && !seen(body[key]))
+      fail(400, "Link to tasks you can see in this project.");
+    if (!body[key] && current?.[key] && !seen(current[key]))
+      next[key] = current[key];
+  }
+  return next;
 }
 function customValues(input, settings) {
   const values = {};
@@ -192,7 +252,7 @@ function taskInput(body, s, members, current) {
     due: date(body.due || ""),
     estimate: number(body.estimate ?? 0),
     effort: body.effort || "Not set",
-    visibility: body.visibility || "assigned",
+    visibility: body.visibility || "team",
     allowUpdates: body.allowUpdates !== false,
     parentId: body.parentId || "",
     blockedBy: unique(body.blockedBy || [], 10),
@@ -268,6 +328,7 @@ function transition(s, t, before, approve, isOwner) {
         "Send this task to Review. The project owner must approve completion.",
       );
     t.completedAt = Date.now();
+    t.help = null;
   } else if (t.status !== "Done") t.completedAt = null;
   if (t.status !== "To do" && !t.startedAt) t.startedAt = Date.now();
 }
@@ -279,11 +340,12 @@ function notify(s, t, members, actor, kind, extra = []) {
     if (
       id !== actor &&
       members.some((m) => m.id === id) &&
-      visible(t, id, false)
+      visible(t, id, isManager(members, id))
     )
       s.notices.push({
         id: randomUUID(),
         recipient: id,
+        actor: members.some((m) => m.id === actor) ? actor : null,
         taskId: t.id,
         kind,
         time: Date.now(),
@@ -336,6 +398,7 @@ function createTask(s, body, actor, members, { request = false } = {}) {
     files: [],
     watchers: [],
     votes: [],
+    help: null,
     archived: false,
     completedAt: null,
     startedAt: null,
@@ -352,20 +415,27 @@ function createTask(s, body, actor, members, { request = false } = {}) {
   return t;
 }
 async function membersFor(db, project) {
-  const ids = [
-    project.owner,
-    ...(
-      await db.all(
-        "SELECT owner FROM project_members WHERE project_id=?",
-        project.id,
-      )
-    ).map((p) => p.owner),
-  ];
-  return Promise.all(
-    [...new Set(ids)].map(async (id) => ({ id, ...(await person(db, id)) })),
+  const rows = await db.all(
+    "SELECT m.owner, r.role FROM project_members m LEFT JOIN project_roles r ON r.owner=m.owner AND r.project_id=m.project_id WHERE m.project_id=? ORDER BY m.joined_at",
+    project.id,
   );
+  const people = [
+    { id: project.owner, manager: true },
+    ...rows
+      .filter((r) => r.owner !== project.owner)
+      .map((r) => ({ id: r.owner, manager: r.role === "admin" })),
+  ];
+  const list = [];
+  for (const p of people)
+    list.push({
+      ...p,
+      ...(await person(db, p.id)),
+      short: (await teammate(db, p.id)).name,
+    });
+  return list;
 }
-function response(s, owner, isOwner, editing, members) {
+function response(s, owner, role, editing, members) {
+  const isOwner = manages(role);
   const tasks = s.tasks.filter((t) => visible(t, owner, isOwner)),
     ids = new Set(tasks.map((t) => t.id));
   return {
@@ -373,9 +443,14 @@ function response(s, owner, isOwner, editing, members) {
     settings: s.settings,
     me: owner,
     isOwner,
+    role,
     editing,
+    canAdd: editing,
     tasks: tasks.map((t) => ({
       ...t,
+      help: t.help || null,
+      canComment: isOwner || !t.archived,
+      canEdit: isOwner || (editing && !t.archived && t.creator === owner),
       parentId: ids.has(t.parentId) ? t.parentId : "",
       blockedBy: t.blockedBy.filter((id) => ids.has(id)),
       relatedIds: (t.relatedIds || []).filter((id) => ids.has(id)),
@@ -389,14 +464,20 @@ function response(s, owner, isOwner, editing, members) {
       voteCount: t.votes.length,
       voted: t.votes.includes(owner),
     })),
-    members: isOwner
+    // Teammates see names. People with limited access see only the people on their tasks.
+    members: (isOwner || role !== "custom"
       ? members
       : members.filter(
           (m) =>
             m.id === owner ||
             m.id === members[0].id ||
             tasks.some((t) => t.assignee === m.id || t.creator === m.id),
-        ),
+        )
+    ).map((m) =>
+      isOwner
+        ? { id: m.id, name: m.name, email: m.email }
+        : { id: m.id, name: m.short },
+    ),
     cycles: s.settings.planning
       ? s.cycles.map((c) => (isOwner ? c : { ...c, summary: undefined }))
       : [],
@@ -496,12 +577,13 @@ export async function handlePlanning(db, request, path, body, auth) {
       ),
       results = [];
     for (const project of projects) {
+      const manager = manages(await roleFor(db, project, owner));
       const state = await load(db, project.id);
       if (!state.settings.enabled || state.settings.archived) continue;
       for (const task of state.tasks.filter(
         (t) =>
           !t.archived &&
-          visible(t, owner, project.owner === owner) &&
+          visible(t, owner, manager) &&
           (!q ||
             [t.title, t.description, ...t.tags]
               .join(" ")
@@ -533,24 +615,16 @@ export async function handlePlanning(db, request, path, body, auth) {
   if (!m) return null;
   const [, id, action, target] = m,
     owner = await auth.googleAccount(db, request),
-    project = await db.get("SELECT * FROM projects WHERE id=?", id);
-  if (
-    !project ||
-    (project.owner !== owner &&
-      !(await db.get(
-        "SELECT owner FROM project_members WHERE owner=? AND project_id=?",
-        owner,
-        id,
-      )))
-  )
-    fail(404, "Workspace not found.");
-  const isOwner = project.owner === owner,
+    project = await db.get("SELECT * FROM projects WHERE id=?", id),
+    role = project && (await roleFor(db, project, owner));
+  if (!role) fail(404, "Workspace not found.");
+  const isOwner = manages(role),
     s = await load(db, id),
     method = request.method,
     members = await membersFor(db, project),
-    editing = isOwner || (await canEditProject(db, project, owner));
+    editing = isOwner || (await canEditProject(db, project, owner, role));
   if (!action && method === "GET")
-    return auth.result(response(s, owner, isOwner, editing, members));
+    return auth.result(response(s, owner, role, editing, members));
   if (action === "settings" && method === "PUT") {
     requireOwner(isOwner);
     stale(s, body);
@@ -666,11 +740,16 @@ export async function handlePlanning(db, request, path, body, auth) {
   }
   active(s);
   if (action === "tasks" && method === "POST" && !target) {
-    if (!isOwner) {
-      if (!s.settings.requests)
-        fail(403, "Ask the owner to enable work requests.");
-    }
-    const t = createTask(s, body, owner, members, { request: !isOwner });
+    // Members add tasks directly. Viewers can send a request when the owner allows it.
+    if (!editing && !s.settings.requests)
+      fail(403, "Ask the owner to make you a Member so you can add tasks.");
+    const t = createTask(
+      s,
+      isOwner || !editing ? body : memberLinks(s, body, owner),
+      owner,
+      members,
+      { request: !editing },
+    );
     await save(db, id, s);
     return auth.result({ id: t.id }, 201);
   }
@@ -769,17 +848,19 @@ export async function handlePlanning(db, request, path, body, auth) {
       return auth.result({ deleted: true });
     }
     if (method === "PATCH") {
-      changed(t, body);
       const operation = body.action || "edit",
         before = t.status;
+      // These only add to a task, so they cannot overwrite someone else's change.
+      if (!["watch", "vote", "comment", "help"].includes(operation))
+        changed(t, body);
       if (["watch", "vote"].includes(operation)) {
         const key = operation === "watch" ? "watchers" : "votes";
         t[key] = t[key].includes(owner)
           ? t[key].filter((v) => v !== owner)
           : [...t[key], owner];
       } else if (operation === "comment") {
-        if (!canUpdate(t, owner, isOwner, editing))
-          fail(403, "Editing permission is required to comment.");
+        if (t.archived && !isOwner)
+          fail(409, "This task is archived. Reopen it to comment.");
         const message = text(body.message, 2000);
         if (!message) fail(400, "Write a comment.");
         if (t.comments.length >= 100)
@@ -789,7 +870,7 @@ export async function handlePlanning(db, request, path, body, auth) {
           mentions.some(
             (id) =>
               !members.some((p) => p.id === id) ||
-              !visible(t, id, id === project.owner),
+              !visible(t, id, isManager(members, id)),
           )
         )
           fail(400, "Notify people who can view this task.");
@@ -801,6 +882,33 @@ export async function handlePlanning(db, request, path, body, auth) {
           time: Date.now(),
         });
         notify(s, t, members, owner, "comment", mentions);
+      } else if (operation === "help") {
+        if (typeof body.needed !== "boolean")
+          fail(400, "Choose whether this task needs help.");
+        if (!canUpdate(t, owner, isOwner, editing) && t.assignee !== owner)
+          fail(
+            403,
+            "Only the person doing this task, its creator or an admin can ask for help on it.",
+          );
+        if (body.needed && (t.status === "Done" || t.archived))
+          fail(409, "This task is already finished.");
+        t.help = body.needed
+          ? {
+              by: owner,
+              message: text(body.message || "", 300),
+              time: Date.now(),
+            }
+          : null;
+        // Everyone who can see the task hears about it.
+        if (body.needed)
+          notify(
+            s,
+            t,
+            members,
+            owner,
+            "help",
+            members.map((m) => m.id),
+          );
       } else if (operation === "time") {
         if (!canUpdate(t, owner, isOwner, editing))
           fail(403, "Editing permission is required to log time.");
@@ -833,8 +941,14 @@ export async function handlePlanning(db, request, path, body, auth) {
         t.status = body.status;
         transition(s, t, before, operation === "approve", isOwner);
       } else if (operation === "edit") {
-        requireOwner(isOwner);
-        const next = taskInput({ ...t, ...body }, s, members, t);
+        if (!isOwner && !(editing && !t.archived && t.creator === owner))
+          fail(403, "Only the person who added this task or an admin can edit it.");
+        const next = taskInput(
+          { ...t, ...(isOwner ? body : memberLinks(s, body, owner, t)) },
+          s,
+          members,
+          t,
+        );
         Object.assign(t, next);
         if (body.checklist !== undefined) {
           if (!Array.isArray(body.checklist) || body.checklist.length > 30)
@@ -856,7 +970,8 @@ export async function handlePlanning(db, request, path, body, auth) {
         noCycles(s, t, "duplicateOf");
         transition(s, t, before, false, isOwner);
       } else if (operation === "archive") {
-        requireOwner(isOwner);
+        if (!isOwner && !(editing && t.creator === owner))
+          fail(403, "Only the person who added this task or an admin can archive it.");
         if (typeof body.archived !== "boolean")
           fail(400, "Choose archive or reopen.");
         if (
@@ -878,7 +993,8 @@ export async function handlePlanning(db, request, path, body, auth) {
       t.updatedAt = Date.now();
       t.version++;
       event(s, owner, operation, t, { from: before, to: t.status });
-      notify(s, t, members, owner, "updated");
+      if (!["watch", "vote", "comment", "help"].includes(operation))
+        notify(s, t, members, owner, "updated");
       await save(db, id, s);
       return auth.result({ saved: true });
     }
@@ -998,6 +1114,16 @@ export async function handlePlanning(db, request, path, body, auth) {
         fail(403, "You cannot remove this saved view.");
       s.views = s.views.filter((v) => v.id !== target);
     } else fail(405, "Choose a saved view action.");
+    await save(db, id, s);
+    return auth.result({ saved: true });
+  }
+  if (action === "notices" && method === "POST" && !target) {
+    for (const notice of s.notices)
+      if (
+        notice.recipient === owner &&
+        (!body.taskId || notice.taskId === body.taskId)
+      )
+        notice.read = true;
     await save(db, id, s);
     return auth.result({ saved: true });
   }

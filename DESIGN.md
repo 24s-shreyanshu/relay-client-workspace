@@ -42,7 +42,7 @@ Day pairs cool gray surfaces with dark ink, violet highlights, and orange detail
 
 ## Public entry
 
-Lead with a concise heading and direct developer and mediator entry points. Place a narrow scrolling feature-photo strip directly between the top navigation and the hero, with a high-contrast ink gradient and no visible controls. A four-chapter video demonstrates importing leads, controlling access, reviewing an edit and assigning a follow-up. Label it as example data, provide pause and chapter controls, and default to a still poster for reduced motion. Load public presentation content only before sign-in.
+Lead with a concise heading and one entry point. Place a narrow scrolling feature-photo strip directly between the top navigation and the hero, with a high-contrast ink gradient and no visible controls. A four-chapter video demonstrates adding leads, sharing with a team, checking an edit and setting a follow-up. Label it as example data, provide pause and chapter controls, and default to a still poster for reduced motion. Load public presentation content only before sign-in.
 
 ## Workspace
 
@@ -58,7 +58,7 @@ Stack the public hero and feature panels on small screens. Keep the theme switch
 
 ## Google-first entry
 
-Use one public Sign in / Get started route. The sign-in page contains one Google action and a short three-step explanation. Show Developer and Mediator choices only after a verified Google session. Keep role-specific create and join actions together with saved workspaces. Place older-account recovery inside the authenticated dashboard.
+Use one public Sign in / Get started route. The sign-in page contains one Google action and a short three-step explanation. Show Create a project and Join a project only after a verified Google session. A project has five pages at most: Home, Leads, Tasks, Team and Settings. Use everyday words and avoid new terms. Keep role-specific create and join actions together with saved workspaces. Place older-account recovery inside the authenticated dashboard.
 
 ## Readable typography and home navigation
 

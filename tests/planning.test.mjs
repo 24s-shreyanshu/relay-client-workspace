@@ -74,9 +74,17 @@ test("Project tasks preserve client data and enforce task privacy, editing scope
       },
       task = async (id) => (await state()).tasks.find((t) => t.id === id);
     assert.equal((await guest("account/work-search?q=Secret")).status, 401);
-    const secret = await create({ title: "Secret budget", assignee: carolId }),
+    const secret = await create({
+        title: "Secret budget",
+        assignee: carolId,
+        visibility: "assigned",
+      }),
       shared = await create({ title: "Team task", visibility: "team" }),
-      assigned = await create({ title: "Bob assigned task", assignee: bobId });
+      assigned = await create({
+        title: "Bob assigned task",
+        assignee: bobId,
+        visibility: "assigned",
+      });
     assert.equal(
       JSON.stringify(await state(bob)).includes("Secret budget"),
       false,
@@ -588,7 +596,11 @@ test("Planning fields, rules, bulk changes, public forms, archives and import re
       ).status,
       201,
     );
-    assert.equal((await read(member)).tasks.length, 0);
+    // A request holds a customer's email, so only the owner and admins see it.
+    assert.equal(
+      (await read(member)).tasks.some((t) => t.title === "Customer request"),
+      false,
+    );
     assert((await read()).tasks.some((t) => t.title === "Customer request"));
     assert.equal(
       (await guest("public-requests/" + p.id + "/" + "0".repeat(64))).status,

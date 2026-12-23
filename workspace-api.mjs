@@ -5,9 +5,10 @@ import { handleFeatures, handleInvites, propose, revision, validateRecordAccess 
 import { cleanupSourceFiles } from './workspace-imports.mjs';
 import { handlePlanning } from './workspace-planning.mjs';
 import { identityConfig } from './identity.mjs';
-import { canEditProject, editAccessForAccount, projectForAccount, recordWorkspaceChange, handleWorkspaceControls } from './workspace-controls.mjs';
+import { recordWorkspaceChange, handleWorkspaceControls } from './workspace-controls.mjs';
+import { addsLeads, allStatuses as statuses, canEditProject, closingStatuses, editAccessForAccount, manages, maxRows, projectForAccount, roleFor } from './workspace-access.mjs';
+import { statusColumn, unifyStatuses } from './workspace-leads.mjs';
 
-const statuses = ['New', 'In progress', 'Awaiting review', 'Completed'];
 const fieldTypes = ['text', 'email', 'phone', 'date', 'status'];
 const defaultColumns = [
   ['client', 'Client name', 'text'], ['company', 'Company', 'text'], ['email', 'Email address', 'email'],
@@ -65,7 +66,7 @@ async function readBody(request, path) {
   let length = 0;
   for await (const chunk of request) {
     length += chunk.length;
-    if (length > (/^\/api\/workspaces\/[a-f0-9-]+\/(?:imports\/(preview|commit)|planning\/files|planning\/tasks\/import)$/.test(path) ? 3_200_000 : 64_000)) fail(413, 'This request is too large.');
+    if (length > (/^\/api\/workspaces\/[a-f0-9-]+\/(?:imports\/(preview|commit)|planning\/files|planning\/tasks\/import)$/.test(path) ? 3_200_000 : /^\/api\/workspaces\/[a-f0-9-]+\/control\//.test(path) ? 400_000 : 64_000)) fail(413, 'This request is too large.');
     chunks.push(chunk);
   }
   try {
@@ -93,7 +94,7 @@ function getProject(db, id) {
 }
 
 function publicProject(row) {
-  return { ...JSON.parse(row.data), id: row.id, code: row.code, hasPassword: Boolean(row.secret) };
+  return { ...JSON.parse(row.data), id: row.id, code: row.code, hasPassword: Boolean(row.secret), role: 'owner' };
 }
 
 async function developer(db, request) {
@@ -200,7 +201,7 @@ async function signInDeveloper(db, request, response, body) {
 
 async function mediatorProject(db, request, projectId) {
   const owner = await googleAccount(db, request);
-  if (!projectId) fail(400, 'Choose a mediator workspace from your account.');
+  if (!projectId) fail(400, 'Choose a project from your account.');
   const row = await getProject(db, projectId);
   const membership = row && await db.get('SELECT owner FROM project_members WHERE owner = ? AND project_id = ?', owner, projectId);
   if (!row || row.owner !== owner && !membership) fail(404, 'Project not found.');
@@ -214,7 +215,7 @@ async function updateData(db, project, data) {
 }
 
 function cleanValues(input, columns) {
-  if (!input || typeof input !== 'object') fail(400, 'Enter the client details.');
+  if (!input || typeof input !== 'object') fail(400, 'Enter the lead details.');
   return Object.fromEntries(columns.map(column => {
     const value = typeof input[column.id] === 'string' ? input[column.id].trim() : '';
     if (value.length > 500) fail(400, 'Keep each field under 500 characters.');
@@ -230,7 +231,7 @@ function changeTable(db, project, body) {
   if (schemaVersion !== data.schemaVersion) fail(409, 'The table layout changed. Reload the workspace and try again.');
   if (rowsVersion !== (data.rowsVersion || 0)) fail(409, 'Rows were added or removed. Reload the workspace and try again.');
   if (!Array.isArray(columns) || columns.length < 1 || columns.length > 20) fail(400, 'Choose between 1 and 20 columns.');
-  if (!Number.isInteger(rowCount) || rowCount < 0 || rowCount > 200) fail(400, 'Choose between 0 and 200 rows.');
+  if (!Number.isInteger(rowCount) || rowCount < 0 || rowCount > maxRows) fail(400, `Choose between 0 and ${maxRows} rows.`);
   const nextColumns = columns.map((column, index) => {
     const name = typeof column?.name === 'string' ? column.name.trim() : '';
     if (!name || name.length > 60 || !fieldTypes.includes(column?.type)) fail(400, 'Give each column a name and type.');
@@ -299,7 +300,10 @@ async function api(db, request, response, path, body) {
   if (path === '/api/developer/workspace' && method === 'GET') {
     const owner = await googleAccount(db, request);
     const rows = await db.all('SELECT * FROM projects WHERE owner = ? ORDER BY ' + db.projectOrder, owner);
-    return result({ projects: rows.map(publicProject) });
+    const waiting = new Set((await db.all(`SELECT DISTINCT w.project_id FROM lead_workflows w JOIN projects p ON p.id=w.project_id WHERE p.owner=? AND w.payload NOT LIKE '%"unified":true%'`, owner)).map(entry => entry.project_id));
+    const projects = [];
+    for (const row of rows) projects.push(publicProject(waiting.has(row.id) ? await unifyStatuses(db, row) : row));
+    return result({ projects });
   }
 
   if (path === '/api/developer/projects' && method === 'POST') {
@@ -309,17 +313,19 @@ async function api(db, request, response, path, body) {
     if (!name || name.length > 80) fail(400, 'Enter a project name up to 80 characters.');
     if (!/^[A-Z0-9-]{3,32}$/.test(code)) fail(400, 'Use 3–32 letters, numbers, or hyphens for the project ID.');
     if (await db.get('SELECT id FROM projects WHERE code = ?', code)) fail(409, 'This project ID is already in use.');
+    if (body.joinRole !== undefined && !['viewer', 'member'].includes(body.joinRole)) fail(400, 'Choose what people can do when they join.');
     const id = randomUUID();
     const data = { name, columns: defaultColumns, rows: [], schemaVersion: 1 };
     const row = { id, owner, code, secret: passwordHash(validPassword(body.password)), data: JSON.stringify(data) };
     await db.run('INSERT INTO projects (id, owner, code, secret, data, created_at) VALUES (?, ?, ?, ?, ?, ?)', id, owner, code, row.secret, row.data, Date.now());
+    if (body.joinRole) await db.run('INSERT INTO workspace_options (project_id, join_role) VALUES (?, ?)', id, body.joinRole);
     return result(publicProject(row), 201);
   }
 
   if (path === '/api/mediator/session') {
     if (method === 'GET') {
       const row = await mediatorProject(db, request, new URL(request.url, 'http://localhost').searchParams.get('projectId'));
-      return result(await projectForAccount(db, row, await googleAccount(db, request), publicProject));
+      return result(await projectForAccount(db, await unifyStatuses(db, row), await googleAccount(db, request)));
     }
     if (method === 'POST') fail(401, 'Sign in with Google first, then join the workspace.', 'google_signin_required');
   }
@@ -342,8 +348,12 @@ async function api(db, request, response, path, body) {
     fail(404, 'Project not found.');
   }
 
-  if (action === 'layout' && method === 'PUT' && role === 'developer') return result(await changeTable(db, project, body));
-  if (action === 'password' && method === 'PUT' && role === 'developer') {
+  const access = await roleFor(db, project, actor);
+  if (action === 'layout' && method === 'PUT' && manages(access)) {
+    const { id } = await changeTable(db, project, body);
+    return result(await projectForAccount(db, await getProject(db, id), actor));
+  }
+  if (action === 'password' && method === 'PUT' && access === 'owner') {
     const secret = passwordHash(validPassword(body.password));
     await db.run('UPDATE projects SET secret = ? WHERE id = ?', secret, project.id);
     await db.run('DELETE FROM mediator_sessions WHERE project_id = ?', project.id);
@@ -352,50 +362,57 @@ async function api(db, request, response, path, body) {
   }
 
   if (action === 'rows') {
-    if (role === 'mediator' && !await canEditProject(db, project, actor)) fail(403, 'This workspace is view-only. Ask the developer to allow editing.', 'edit_permission_required');
+    if (!await canEditProject(db, project, actor, access)) fail(403, 'You can view this project but not change leads. Ask the owner to make you a Member.', 'edit_permission_required');
     const data = JSON.parse(project.data);
     if (body.schemaVersion !== data.schemaVersion) fail(409, 'The table layout changed. Reload the workspace and try again.');
     if (method === 'PATCH' && rowId) {
       const row = data.rows.find(item => item.id === rowId);
-      if (!row) fail(404, 'This client record is no longer in the table.');
-      if (body.rowVersion !== (row.version || 0)) fail(409, 'Someone updated this record. Reload the workspace to see their changes.');
-      let access;
-      if (role === 'mediator') {
-        access = await editAccessForAccount(db, project, actor);
-        if (access.editableRowIds !== null && !access.editableRowIds.includes(row.id)) fail(403, 'You cannot edit this row. Ask the developer to update Control.', 'edit_scope_required');
-        if (!body.values || typeof body.values !== 'object' || Array.isArray(body.values)) fail(400, 'Enter the client details.');
+      if (!row) fail(404, 'This lead is no longer in the table.');
+      if (body.rowVersion !== (row.version || 0)) fail(409, 'Someone just updated this lead. Reload the page to see their changes.');
+      let limits;
+      if (!manages(access)) {
+        limits = await editAccessForAccount(db, project, actor, access);
+        if (limits.editableRowIds !== null && !limits.editableRowIds.includes(row.id)) fail(403, 'You cannot edit this lead. Ask the owner to update your access.', 'edit_scope_required');
+        if (!body.values || typeof body.values !== 'object' || Array.isArray(body.values)) fail(400, 'Enter the lead details.');
       }
-      const values = cleanValues(role === 'mediator' ? { ...row.values, ...body.values } : body.values, data.columns);
+      const values = cleanValues(limits ? { ...row.values, ...body.values } : body.values, data.columns);
       const changes = data.columns.filter(column => (row.values[column.id] || '') !== values[column.id])
         .map(column => ({ id: column.id, field: column.name, before: row.values[column.id] || '', after: values[column.id] }));
-      if (access && data.columns.some(column => (row.values[column.id] || '') !== values[column.id] && !access.editableColumnIds.includes(column.id))) fail(403, 'You cannot edit one of these columns. Ask the developer to update Control.', 'edit_scope_required');
-      if (role === 'mediator') {
-        access = await validateRecordAccess(db, project, actor, row, changes);
-        if (changes.length && (body.suggest === true || changes.some(c => access.reviewColumnIds.includes(c.id)))) {
-          const visible=await projectForAccount(db,project,actor,publicProject);
-          await propose(db, project, actor, body, {kind:'record',rowId:row.id,label:visible.rows.find(r=>r.id===row.id)?.values[visible.columns[0]?.id]||'Client record',schemaVersion:data.schemaVersion,baseVersion:row.version||0,changes});
+      if (limits && data.columns.some(column => (row.values[column.id] || '') !== values[column.id] && !limits.editableColumnIds.includes(column.id))) fail(403, 'You cannot edit one of these columns. Ask the owner to update your access.', 'edit_scope_required');
+      if (limits) {
+        limits = await validateRecordAccess(db, project, actor, row, changes);
+        const statusId = statusColumn(data)?.id;
+        const closing = access === 'custom' && changes.some(c => c.id === statusId && closingStatuses.includes(c.after));
+        if (changes.length && (body.suggest === true || closing || changes.some(c => limits.reviewColumnIds.includes(c.id)))) {
+          const visible=await projectForAccount(db,project,actor);
+          await propose(db, project, actor, body, {kind:'record',rowId:row.id,label:visible.rows.find(r=>r.id===row.id)?.values[visible.columns[0]?.id]||'Lead',schemaVersion:data.schemaVersion,baseVersion:row.version||0,changes});
           return result({ ...visible, suggestionPending:true },202);
         }
       }
       await revision(db,project,actor,row.id,changes,data);
-      if (changes.length) await recordWorkspaceChange(db, project.id, actor, 'record_updated', row.values[data.columns[0].id] || 'Client record', changes.map(({id,...change})=>change));
+      if (changes.length) await recordWorkspaceChange(db, project.id, actor, 'record_updated', row.values[data.columns[0].id] || 'Lead', changes.map(({id,...change})=>change));
       row.values = values;
       row.version = (row.version || 0) + 1;
-    } else if (method === 'POST' && role === 'developer' && !rowId) {
-      if (data.rows.length >= 200) fail(400, 'This table is full.');
+    } else if (method === 'POST' && addsLeads(access) && !rowId) {
+      if (data.rows.length >= maxRows) fail(400, `This table is full. A project holds up to ${maxRows} leads.`);
       data.rows.push({ id: randomUUID(), values: cleanValues(body.values, data.columns) });
       data.rowsVersion = (data.rowsVersion || 0) + 1;
-    } else if (method === 'PUT' && role === 'developer' && !rowId && Array.isArray(body.ids)) {
+      await recordWorkspaceChange(db, project.id, actor, 'leads_added', data.rows.at(-1).values[data.columns[0].id] || 'a lead');
+    } else if (method === 'PUT' && manages(access) && !rowId && Array.isArray(body.ids)) {
       const remaining = data.rows.filter(row => !body.ids.includes(row.id));
-      if (remaining.length !== data.rows.length) data.rowsVersion = (data.rowsVersion || 0) + 1;
+      const removed = data.rows.length - remaining.length;
+      if (removed) {
+        data.rowsVersion = (data.rowsVersion || 0) + 1;
+        await recordWorkspaceChange(db, project.id, actor, 'leads_deleted', removed + (removed === 1 ? ' lead' : ' leads'));
+      }
       data.rows = remaining;
     } else {
-      fail(403, 'This action requires developer access.');
+      fail(403, 'Only the owner or an admin can do this.');
     }
     await updateData(db, project, data);
-    return result(await projectForAccount(db, { ...project, data: JSON.stringify(data) }, actor, publicProject));
+    return result(await projectForAccount(db, { ...project, data: JSON.stringify(data) }, actor));
   }
-  fail(403, 'This action requires developer access.');
+  fail(403, 'Only the owner or an admin can do this.');
 }
 
 export default async function handleApi(request, response) {

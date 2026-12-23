@@ -14,5 +14,5 @@ export async function runtime(){
  await new Promise((resolve,reject)=>{server.stdout.on('data',d=>{if(d.toString().includes('WorkManaGVi is ready'))resolve()});server.once('error',reject);server.once('exit',()=>reject(new Error('Server exited: '+logs)))});
  const base='http://127.0.0.1:'+port;
  const client=()=>{const cookies=new Map();const request=async(path,method='GET',body)=>{const r=await fetch(base+'/api/'+path,{method,headers:{Cookie:[...cookies].map(([k,v])=>k+'='+v).join('; '),...(body&&{'Content-Type':'application/json'})},...(body&&{body:JSON.stringify(body)})});for(const cookie of r.headers.getSetCookie()){const pair=cookie.split(';')[0],i=pair.indexOf('=');cookies.set(pair.slice(0,i),pair.slice(i+1));}return{status:r.status,data:await r.json()};};request.cookies=cookies;return request;};
- return {base,dir,sign,client,logs:()=>logs,close:async()=>{server.kill();await once(server,'exit');await rm(dir,{recursive:true,force:true});}};
+ return {base,dir,sign,client,logs:()=>logs,close:async()=>{server.kill();await once(server,'exit');await rm(dir,{recursive:true,force:true}).catch(()=>{});}};
 }

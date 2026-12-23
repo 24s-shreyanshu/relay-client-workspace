@@ -1,3 +1,4 @@
+import { dueLabel, isLate, showDate, showTime } from "/dates.js";
 const escape = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -11,7 +12,7 @@ const day = (d) => {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 };
 const hours = (t) => t.time.reduce((n, l) => n + l.hours, 0);
-export async function mountTasks(root, ctx) {
+export async function mountTasks(root, ctx, start = {}) {
   const e = ctx.escape,
     { api, openDialog, notify } = ctx,
     project = ctx.project(),
@@ -28,7 +29,7 @@ export async function mountTasks(root, ctx) {
   const active = () => root.isConnected && ctx.project()?.id === project.id;
   const member = (id) =>
     data.members.find((p) => p.id === id)?.name ||
-    (id ? "Project member" : "Unassigned");
+    (id ? "Project member" : "Nobody yet");
   const b = (label, action, id = "", primary = false) =>
     `<button type="button" class="button ${primary ? "primary" : "secondary"}" data-task-action="${action}" data-id="${e(id)}">${label}</button>`;
   const options = (values, current) =>
@@ -49,6 +50,7 @@ export async function mountTasks(root, ctx) {
     return data.tasks.filter(
       (t) =>
         Boolean(t.archived) === (filter.archived === "yes") &&
+        (!filter.help || Boolean(t.help)) &&
         (!filter.queue || (t.status === "To do" && !t.cycleId)) &&
         (!filter.status || t.status === filter.status) &&
         (!filter.assignee ||
@@ -143,34 +145,35 @@ export async function mountTasks(root, ctx) {
   function paint() {
     if (!active()) return;
     if (!enabled("enabled")) {
-      root.innerHTML = `<section class="task-welcome"><span class="eyebrow">ONE CLEAR NEXT STEP</span><h2>A simple place for project work.</h2><p>Add a task, choose who will do it, and set a deadline. Planning and automation can be added when your team needs them.</p>${data.isOwner ? `<label class="field" for="task-starter">Start with</label><select class="input" id="task-starter"><option value="">A blank task board</option><option value="website">Website delivery</option><option value="software">Software delivery</option><option value="requests">Customer requests</option></select>${b("Start simple", "enable", "", true)}` : "<p>The project owner can enable Tasks here.</p>"}</section>`;
+      root.innerHTML = `<section class="task-welcome"><h2>One list for the whole team</h2><p>Add what needs doing and choose who does it. Everyone sees the progress, can comment, and can ask for help.</p>${data.isOwner ? `<label class="field" for="task-starter">Start with</label><select class="input" id="task-starter"><option value="">An empty list</option><option value="website">Website delivery</option><option value="software">Software delivery</option><option value="requests">Customer requests</option></select>${b("Turn on tasks", "enable", "", true)}` : "<p>Ask the owner to turn on tasks.</p>"}</section>`;
       bind();
       return;
     }
     if (data.settings.archived && tab !== "tools") {
-      root.innerHTML = `<section class="workflow-panel"><h2>Task planning is archived</h2><p>Saved tasks are kept. The project owner can reopen planning.</p>${data.isOwner ? b("Reopen task planning", "reopen") : ""}</section>`;
+      root.innerHTML = `<section class="workflow-panel"><h2>Tasks are paused</h2><p>Your tasks are saved. The owner or an admin can turn them on again.</p>${data.isOwner ? b("Turn on tasks", "reopen") : ""}</section>`;
       bind();
       return;
     }
     const rows = lists(),
+      helpCount = data.tasks.filter((t) => t.help && !t.archived).length,
+      quick = filter.help ? "help" : filter.assignee === "me" ? "mine" : "all",
       tabs = [
         ["board", "Board"],
         ["list", "List"],
         ["calendar", "Calendar"],
-        ["timeline", "Timeline"],
         ...(enabled("planning") ? [["planning", "Plans"]] : []),
         ...(enabled("reports") ? [["reports", "Progress"]] : []),
       ];
     if (
       !tabs.some((t) => t[0] === tab) &&
-      !["tools", "notices", "history"].includes(tab)
+      !["timeline", "tools", "notices", "history"].includes(tab)
     )
       tab = "board";
-    root.innerHTML = `<div class="task-toolbar"><div class="task-tabs" role="group" aria-label="Task views">${tabs.map(([id, label]) => `<button type="button" data-task-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join("")}</div><div class="task-toolbar-actions">${data.isOwner ? b("+ Add task", "new", "", true) : enabled("requests") ? b("Send a request", "request", "", true) : ""}<details class="task-more"><summary class="button secondary">More</summary><div class="task-more-items">${b("Upcoming work", "queue")}${b("Updates" + (data.notices.some((n) => !n.read) ? " · New" : ""), "notices")}${b("Task history", "history")}${b("Save this view", "save-view")}${b("Search all projects", "cross-search")}${b("Export tasks", "export")}${data.isOwner ? b("Import tasks", "import") + b("Project tools", "tools") : ""}${b("Refresh", "refresh")}</div></details></div></div>
+    root.innerHTML = `<div class="task-toolbar"><div class="task-tabs" role="group" aria-label="Task views">${tabs.map(([id, label]) => `<button type="button" data-task-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join("")}</div><div class="task-toolbar-actions">${data.canAdd ? b("+ Add task", "new", "", true) : enabled("requests") ? b("Send a request", "request", "", true) : ""}<details class="task-more"><summary class="button secondary">More</summary><div class="task-more-items">${b("Updates" + (data.notices.some((n) => !n.read) ? " · New" : ""), "notices")}${b("Not started yet", "queue")}${b("Timeline", "timeline")}${b("Task history", "history")}${b("Search all projects", "cross-search")}${b("Save this view", "save-view")}${b("Export tasks", "export")}${data.isOwner ? b("Import tasks", "import") + b("Task settings", "tools") : ""}</div></details></div></div>
   ${
     ["tools", "notices", "history"].includes(tab)
       ? ""
-      : `<div class="task-search"><label class="search"><input type="search" id="task-search" aria-label="Search tasks" placeholder="Find tasks, or try ‘my overdue work’" value="${e(filter.search || "")}"></label><details class="task-filters" ${filtersOpen ? "open" : ""}><summary class="button secondary">Filter${Object.keys(filter).some((k) => filter[k]) ? " · Active" : ""}</summary><div class="task-filter-grid">${select("filter-status", "Work step", [["", "All steps"], ...data.settings.steps.map((s) => [s, s])], filter.status)}${select("filter-assignee", "Assigned to", [["", "Everyone"], ["me", "Me"], ...data.members.filter((m) => m.id !== data.me).map((m) => [m.id, m.name])], filter.assignee)}${select("filter-priority", "Priority", [["", "All priorities"], ...["Low", "Normal", "High", "Urgent"].map((s) => [s, s])], filter.priority)}${select("filter-type", "Work kind", [["", "All kinds"], ...["Goal", "Feature", "Task", "Fix", "Request", "Step"].map((s) => [s, s])], filter.type)}${enabled("planning") ? select("filter-cycleId", "Work cycle", [["", "All cycles"], ...data.cycles.map((c) => [c.id, c.name])], filter.cycleId) + select("filter-deliveryId", "Delivery", [["", "All deliveries"], ...data.deliveries.map((c) => [c.id, c.name])], filter.deliveryId) : ""}${select(
+      : `<div class="task-search"><label class="search"><input type="search" id="task-search" aria-label="Search tasks" placeholder="Search tasks" value="${e(filter.search || "")}"></label><div class="chips" role="group" aria-label="Show">${[["all", "All"], ["mine", "My tasks"], ["help", "Needs help" + (helpCount ? " (" + helpCount + ")" : "")]].map(([key, label]) => `<button type="button" data-task-action="quick" data-id="${key}" aria-pressed="${quick === key}">${label}</button>`).join("")}</div><details class="task-filters" ${filtersOpen ? "open" : ""}><summary class="button secondary">Filter${Object.keys(filter).some((k) => filter[k] && !["help", "search", "assignee"].includes(k)) ? " · On" : ""}</summary><div class="task-filter-grid">${select("filter-status", "Step", [["", "All steps"], ...data.settings.steps.map((s) => [s, s])], filter.status)}${select("filter-assignee", "Assigned to", [["", "Everyone"], ["me", "Me"], ...data.members.filter((m) => m.id !== data.me).map((m) => [m.id, m.name])], filter.assignee)}${select("filter-priority", "Priority", [["", "All priorities"], ...["Low", "Normal", "High", "Urgent"].map((s) => [s, s])], filter.priority)}${select("filter-type", "Work kind", [["", "All kinds"], ...["Goal", "Feature", "Task", "Fix", "Request", "Step"].map((s) => [s, s])], filter.type)}${enabled("planning") ? select("filter-cycleId", "Work cycle", [["", "All cycles"], ...data.cycles.map((c) => [c.id, c.name])], filter.cycleId) + select("filter-deliveryId", "Delivery", [["", "All deliveries"], ...data.deliveries.map((c) => [c.id, c.name])], filter.deliveryId) : ""}${select(
           "filter-archived",
           "Show",
           [
@@ -178,7 +181,7 @@ export async function mountTasks(root, ctx) {
             ["yes", "Archived tasks"],
           ],
           filter.archived,
-        )}${b("Clear filters", "clear")}</div></details>${data.views.length ? `<select class="input task-saved" id="task-saved" aria-label="Saved views"><option value="">Saved views</option>${data.views.map((v) => `<option value="${v.id}">${e(v.name)}</option>`).join("")}</select>` : ""}${filter.queue ? `<span class="workflow-badge">Upcoming work</span>${b("Show all", "clear")}` : ""}</div>`
+        )}${b("Clear filters", "clear")}</div></details>${data.views.length ? `<select class="input task-saved" id="task-saved" aria-label="Saved views"><option value="">Saved views</option>${data.views.map((v) => `<option value="${v.id}">${e(v.name)}</option>`).join("")}</select>` : ""}${filter.queue ? `<span class="workflow-badge">Not started yet</span>${b("Show all", "clear")}` : ""}</div>`
   }
   ${selected.size && data.isOwner ? `<div class="task-bulk">${selected.size} selected ${b("Change selected tasks", "bulk")}${b("Clear selection", "unselect")}</div>` : ""}
   <div id="task-view">${tab === "board" ? board(rows) : tab === "list" ? list(rows) : tab === "calendar" ? calendar(rows) : tab === "timeline" ? timeline(rows) : tab === "planning" ? plans() : tab === "reports" ? reports(rows) : tab === "tools" ? tools() : tab === "history" ? history() : notices()}</div>`;
@@ -198,9 +201,9 @@ export async function mountTasks(root, ctx) {
       t.blockedBy.some(
         (id) => data.tasks.find((d) => d.id === id)?.status !== "Done",
       );
-    return `<article class="task-card" data-task-card="${t.id}" ${t.canUpdate && !t.archived ? 'draggable="true"' : ""}><div class="task-card-top"><span>${e(t.type)} · #${t.number}</span>${data.isOwner ? `<input type="checkbox" data-task-select="${t.id}" aria-label="Select ${e(t.title)}" ${selected.has(t.id) ? "checked" : ""}>` : ""}</div><button class="task-title" data-task-action="detail" data-id="${t.id}">${e(t.title)}</button><div class="task-card-meta"><span class="task-priority ${t.priority.toLowerCase()}">${e(t.priority)}</span>${blocked ? '<span class="task-blocked">Waiting on work</span>' : ""}${t.due ? `<time datetime="${t.due}" class="${t.due < day(Date.now()) && t.status !== "Done" ? "task-overdue" : ""}">${e(t.due)}</time>` : ""}</div><small>${e(member(t.assignee))}${t.estimate ? " · " + t.estimate + "h planned" : ""}</small>${
+    return `<article class="task-card ${t.help ? "needs-help" : ""}" data-task-card="${t.id}" ${t.canUpdate && !t.archived ? 'draggable="true"' : ""}><div class="task-card-top"><span>#${t.number}${t.type === "Task" ? "" : " · " + e(t.type)}${t.visibility === "team" ? "" : " · Private"}</span>${data.isOwner ? `<input type="checkbox" data-task-select="${t.id}" aria-label="Select ${e(t.title)}" ${selected.has(t.id) ? "checked" : ""}>` : ""}</div><button class="task-title" data-task-action="detail" data-id="${t.id}">${e(t.title)}</button>${t.help ? `<p class="help-flag">Needs help${t.help.message ? ": " + e(t.help.message) : ""}</p>` : ""}<div class="task-card-meta">${t.priority === "Normal" ? "" : `<span class="task-priority ${t.priority.toLowerCase()}">${e(t.priority)}</span>`}${blocked ? '<span class="task-blocked">Waiting for another task</span>' : ""}${t.due && t.status !== "Done" ? `<time datetime="${t.due}" class="${isLate(t.due) ? "task-overdue" : ""}">${e(dueLabel(t.due))}</time>` : ""}</div><small>${e(member(t.assignee))}${t.comments.length ? ` · ${t.comments.length} ${t.comments.length === 1 ? "comment" : "comments"}` : ""}</small>${
       t.canUpdate && !t.archived
-        ? `<select class="input task-step" data-task-status="${t.id}" aria-label="Work step for ${e(t.title)}">${options(
+        ? `<select class="input task-step" data-task-status="${t.id}" aria-label="Step for ${e(t.title)}">${options(
             data.settings.steps.map((s) => [s, s]),
             t.status,
           )}</select>`
@@ -217,7 +220,7 @@ export async function mountTasks(root, ctx) {
         : group === "type"
           ? [...new Set(rows.map((t) => t.type))].map((id) => [id, id])
           : [["all", ""]];
-    return `<div class="task-view-heading"><p>${rows.length} tasks · Drag a card or change its work step.</p><label>Group by <select id="task-group"><option value="none" ${group === "none" ? "selected" : ""}>No grouping</option><option value="person" ${group === "person" ? "selected" : ""}>Person</option><option value="type" ${group === "type" ? "selected" : ""}>Work kind</option></select></label></div>${
+    return `<div class="task-view-heading"><p>${rows.length} ${rows.length === 1 ? "task" : "tasks"}.${rows.some((t) => t.canUpdate && !t.archived) ? " Drag a card to move it." : ""}</p><label>Group by <select id="task-group"><option value="none" ${group === "none" ? "selected" : ""}>Nothing</option><option value="person" ${group === "person" ? "selected" : ""}>Person</option><option value="type" ${group === "type" ? "selected" : ""}>Kind of work</option></select></label></div>${
       groups
         .map(
           ([id, name]) =>
@@ -241,7 +244,7 @@ export async function mountTasks(root, ctx) {
     }`;
   }
   function list(rows) {
-    return `<div class="task-list-scroll"><table class="task-list"><thead><tr>${data.isOwner ? "<th>Select</th>" : ""}<th>Task</th><th>Work step</th><th>Assigned to</th><th>Due</th><th>Priority</th><th>Planned / logged</th>${enabled("customFields") ? data.settings.fields.map((f) => `<th>${e(f.name)}</th>`).join("") : ""}</tr></thead><tbody>${rows.map((t) => `<tr>${data.isOwner ? `<td><input type="checkbox" data-task-select="${t.id}" aria-label="Select ${e(t.title)}" ${selected.has(t.id) ? "checked" : ""}></td>` : ""}<td><button class="task-title" data-task-action="detail" data-id="${t.id}">#${t.number} ${e(t.title)}</button><small>${e(t.type)}${t.parentId ? " · Part of " + e(data.tasks.find((p) => p.id === t.parentId)?.title) : ""}</small></td><td>${e(t.status)}</td><td>${e(member(t.assignee))}</td><td>${e(t.due || "No date")}</td><td>${e(t.priority)}</td><td>${t.estimate}h / ${hours(t)}h</td>${enabled("customFields") ? data.settings.fields.map((f) => `<td>${e(t.custom[f.id] ?? "")}</td>`).join("") : ""}</tr>`).join("")}</tbody></table></div>${rows.length ? "" : '<p class="task-empty">No tasks match this view.</p>'}`;
+    return `<div class="task-list-scroll"><table class="task-list"><thead><tr>${data.isOwner ? "<th>Select</th>" : ""}<th>Task</th><th>Step</th><th>Who</th><th>Due</th><th>Priority</th><th>Hours planned / spent</th>${enabled("customFields") ? data.settings.fields.map((f) => `<th>${e(f.name)}</th>`).join("") : ""}</tr></thead><tbody>${rows.map((t) => `<tr>${data.isOwner ? `<td><input type="checkbox" data-task-select="${t.id}" aria-label="Select ${e(t.title)}" ${selected.has(t.id) ? "checked" : ""}></td>` : ""}<td><button class="task-title" data-task-action="detail" data-id="${t.id}">#${t.number} ${e(t.title)}</button><small>${t.help ? '<span class="help-flag">Needs help</span> ' : ""}${e(t.type)}${t.parentId ? " · Part of " + e(data.tasks.find((p) => p.id === t.parentId)?.title) : ""}</small></td><td>${e(t.status)}</td><td>${e(member(t.assignee))}</td><td>${e(t.due || "No date")}</td><td>${e(t.priority)}</td><td>${t.estimate}h / ${hours(t)}h</td>${enabled("customFields") ? data.settings.fields.map((f) => `<td>${e(t.custom[f.id] ?? "")}</td>`).join("") : ""}</tr>`).join("")}</tbody></table></div>${rows.length ? "" : '<p class="task-empty">No tasks match this view.</p>'}`;
   }
   function calendar(rows) {
     const first = new Date(year, month, 1),
@@ -485,8 +488,8 @@ export async function mountTasks(root, ctx) {
   }
   function tools() {
     if (!data.isOwner)
-      return "<p>Only the project owner can configure tools.</p>";
-    return `<section class="workflow-panel"><h2>Choose what your team needs</h2><p>Everyday task creation stays short. Optional tools appear only when enabled.</p><div class="task-tool-grid">${[
+      return "<p>Only the owner or an admin can change these settings.</p>";
+    return `<section class="workflow-panel"><h2>Extra tools</h2><p>Everything here is optional. Most teams can leave it off.</p><div class="task-tool-grid">${[
       ["planning", "Planning", "Goals, work cycles, deliveries and capacity."],
       [
         "reports",
@@ -547,7 +550,7 @@ export async function mountTasks(root, ctx) {
       )
       .join(
         "",
-      )}</div></section><section class="workflow-panel"><h2>Archive task planning</h2><p>Keep task records while pausing updates. The client table has its own workflow.</p>${b("Archive task planning", "archive-planning")}</section>`;
+      )}</div></section><section class="workflow-panel"><h2>Pause tasks</h2><p>Nobody can change tasks while they are paused. Nothing is deleted.</p>${b("Pause tasks", "archive-planning")}</section>`;
   }
   function history() {
     return `<section class="workflow-panel"><h2>Task history</h2><p>The latest 1,500 task and tool events are retained. This is a project activity record.</p>${
@@ -556,21 +559,22 @@ export async function mountTasks(root, ctx) {
         .reverse()
         .map(
           (v) =>
-            `<div class="task-history"><strong>${e(v.title || "Project tools")}</strong><span>${e(v.type.replaceAll("_", " "))}${v.from && v.to && v.from !== v.to ? " · " + e(v.from) + " → " + e(v.to) : ""}</span><small>${e(v.actor === "automatic" ? "Automatic rule" : v.actor === "external" ? "Request form" : member(v.actor))} · ${e(new Date(v.time).toLocaleString())}</small></div>`,
+            `<div class="task-history"><strong>${e(v.title || "Task settings")}</strong><span>${e(v.type.replaceAll("_", " "))}${v.from && v.to && v.from !== v.to ? " · " + e(v.from) + " → " + e(v.to) : ""}</span><small>${e(v.actor === "automatic" ? "Automatic rule" : v.actor === "external" ? "Request form" : member(v.actor))} · ${e(new Date(v.time).toLocaleString())}</small></div>`,
         )
         .join("") || "<p>No task history yet.</p>"
     }</section>`;
   }
   function notices() {
-    return `<section class="workflow-panel"><h2>Your updates</h2>${
+    const words = { comment: "wrote a comment", help: "needs help", assigned: "gave you this task", updated: "changed this task", created: "added this task", completed: "finished this task" };
+    return `<section class="workflow-panel"><div class="workflow-bar"><h2>Your updates</h2>${data.notices.some((n) => !n.read) ? b("Mark all as read", "read-all") : ""}</div>${
       data.notices
         .slice()
         .reverse()
         .map(
           (n) =>
-            `<article class="task-plan"><button class="task-title" data-task-action="detail" data-id="${n.taskId}">${e(data.tasks.find((t) => t.id === n.taskId)?.title || "Task")}</button><p>${e(n.kind)} · ${e(new Date(n.time).toLocaleString())}</p>${n.read ? "<small>Read</small>" : b("Mark read", "read", n.id)}</article>`,
+            `<article class="task-plan notice ${n.read ? "" : "unread"}"><button class="task-title" data-task-action="notice" data-id="${n.taskId}">${e(data.tasks.find((t) => t.id === n.taskId)?.title || "Task")}</button><p>${n.actor && data.members.some((m) => m.id === n.actor) ? e(member(n.actor)) + " " + (words[n.kind] || "changed this task") : e((words[n.kind] || n.kind).replace(/^./, (c) => c.toUpperCase()))} · ${e(showTime(n.time))}</p></article>`,
         )
-        .join("") || "<p>You’re up to date.</p>"
+        .join("") || "<p>Nothing new. Comments, help requests and tasks given to you show here.</p>"
     }</section>`;
   }
   function bind() {
@@ -614,7 +618,17 @@ export async function mountTasks(root, ctx) {
         return editTask(null, action === "goal" ? "Goal" : "Task");
       if (action === "detail") return detail(id);
       if (action === "request") return requestDialog();
-      if (["tools", "history", "notices"].includes(action)) {
+      if (action === "quick") {
+        filter = { search: filter.search, assignee: id === "mine" ? "me" : "", help: id === "help" };
+        paint();
+        return;
+      }
+      if (action === "notice") return detail(id);
+      if (action === "read-all") {
+        await act("notices", {});
+        return ctx.refreshSignals();
+      }
+      if (["timeline", "tools", "history", "notices"].includes(action)) {
         tab = action;
         paint();
         return;
@@ -635,7 +649,6 @@ export async function mountTasks(root, ctx) {
         paint();
         return;
       }
-      if (action === "refresh") return load();
       if (action === "month-prev" || action === "month-next") {
         month += action === "month-prev" ? -1 : 1;
         if (month < 0) {
@@ -758,7 +771,7 @@ export async function mountTasks(root, ctx) {
         return dialog(
           "Before a task can be completed",
           [
-            ["approval", "The project owner must approve completion"],
+            ["approval", "The owner or an admin must approve it"],
             ["requireOwner", "A person must be assigned"],
             ["requireDate", "A due date must be set"],
           ]
@@ -829,12 +842,11 @@ export async function mountTasks(root, ctx) {
       }
       if (action === "revoke-form")
         return act("form", { revision: data.revision, enabled: false });
-      if (action === "read") return act("notices", {}, id);
       if (action === "archive-planning")
         return dialog(
-          "Archive task planning?",
-          "<p>Task records stay saved. You can reopen planning here later.</p>",
-          "Archive planning",
+          "Pause tasks?",
+          "<p>Nothing is deleted. You can turn them on again later.</p>",
+          "Pause tasks",
           () =>
             act("settings", {
               revision: data.revision,
@@ -975,7 +987,7 @@ export async function mountTasks(root, ctx) {
       due: "",
       estimate: 0,
       effort: "Not set",
-      visibility: "assigned",
+      visibility: "team",
       allowUpdates: true,
       parentId: "",
       blockedBy: [],
@@ -1027,11 +1039,11 @@ export async function mountTasks(root, ctx) {
         select(
           "assignee",
           "Who will do it?",
-          [["", "Decide later"], ...data.members.map((m) => [m.id, m.name])],
+          [["", "Decide later"], ...data.members.map((m) => [m.id, m.id === data.me ? m.name + " (you)" : m.name])],
           current.assignee,
         ) +
-        input("due", "Due date (optional)", current.due, "date") +
-        `<details class="task-extra"><summary>More details</summary><label class="field" for="task-description">Description</label><textarea class="input" name="description" id="task-description" maxlength="5000">${e(current.description)}</textarea>${select(
+        input("due", "Finish by (optional)", current.due, "date") +
+        `<label class="field" for="task-description">Details (optional)</label><textarea class="input" name="description" id="task-description" maxlength="5000">${e(current.description)}</textarea><details class="task-extra"><summary>More options</summary>${select(
           "type",
           "Kind of work",
           ["Goal", "Feature", "Task", "Fix", "Request", "Step"].map((s) => [
@@ -1041,7 +1053,7 @@ export async function mountTasks(root, ctx) {
           current.type,
         )}${select(
           "status",
-          "Work step",
+          "Step",
           data.settings.steps.map((s) => [s, s]),
           current.status,
         )}${select(
@@ -1058,11 +1070,11 @@ export async function mountTasks(root, ctx) {
           "visibility",
           "Who can see this task?",
           [
-            ["assigned", "Project owner, creator and assigned person"],
             ["team", "Everyone in this project"],
+            ["assigned", "Private: only the person doing it, the person who added it, the owner and admins"],
           ],
           current.visibility,
-        )}<label class="control-check"><input name="allowUpdates" type="checkbox" ${current.allowUpdates ? "checked" : ""}>Assigned person can update it when editing is enabled in Control</label>${enabled("planning") ? select("cycleId", "Work cycle", [["", "No cycle"], ...data.cycles.map((v) => [v.id, v.name])], current.cycleId) + select("deliveryId", "Delivery", [["", "No delivery"], ...data.deliveries.map((v) => [v.id, v.name])], current.deliveryId) : ""}<fieldset class="control-fieldset"><legend>Waiting for</legend>${
+        )}<label class="control-check"><input name="allowUpdates" type="checkbox" ${current.allowUpdates ? "checked" : ""}>The person doing it can move it and update it</label>${enabled("planning") ? select("cycleId", "Work cycle", [["", "No cycle"], ...data.cycles.map((v) => [v.id, v.name])], current.cycleId) + select("deliveryId", "Delivery", [["", "No delivery"], ...data.deliveries.map((v) => [v.id, v.name])], current.deliveryId) : ""}<fieldset class="control-fieldset"><legend>Waiting for</legend>${
           data.tasks
             .filter((v) => !v.archived && v.id !== t?.id)
             .map(
@@ -1154,25 +1166,51 @@ export async function mountTasks(root, ctx) {
   function detail(id) {
     const t = data.tasks.find((t) => t.id === id);
     if (!t) return;
-    const can = t.canUpdate && !t.archived;
-    const content = `<div class="task-detail-meta"><span class="workflow-badge">${e(t.type)} #${t.number}</span><span>${e(t.status)} · ${e(t.priority)}</span><span>${e(member(t.assignee))}${t.due ? " · Due " + e(t.due) : ""}</span></div><p class="task-description">${e(t.description || "No description yet.")}</p>${t.tags.length ? `<p>${t.tags.map((v) => `<span class="workflow-badge">${e(v)}</span>`).join(" ")}</p>` : ""}${t.parentId ? `<p>Part of: ${e(data.tasks.find((v) => v.id === t.parentId)?.title || "Task")}</p>` : ""}${t.blockedBy.length || t.hasHiddenBlockers ? `<p>Waiting for: ${t.blockedBy.map((id) => e(data.tasks.find((v) => v.id === id)?.title || "Task")).join(", ")}${t.hasHiddenBlockers ? " · Additional private work" : ""}</p>` : ""}${t.duplicateOf ? `<p>Duplicate of: ${e(data.tasks.find((v) => v.id === t.duplicateOf)?.title || "Task")}</p>` : ""}${t.relatedIds?.length ? `<p>Related work: ${t.relatedIds.map((id) => e(data.tasks.find((v) => v.id === id)?.title || "Task")).join(", ")}</p>` : ""}<div class="workflow-buttons">${data.isOwner ? `<button type="button" class="button secondary" data-detail="edit">Edit details</button><button type="button" class="button secondary" data-detail="archive">${t.archived ? "Reopen task" : "Archive task"}</button>${t.archived ? '<button type="button" class="button danger-text" data-detail="remove">Remove permanently</button>' : ""}` : ""}${can && t.status === "Review" && data.isOwner && data.settings.approval ? '<button type="button" class="button primary" data-detail="approve">Approve completion</button>' : ""}<button type="button" class="button secondary" data-detail="watch">${t.watching ? "Following" : "Follow task"}</button><button type="button" class="button secondary" data-detail="vote">${t.voted ? "Supported" : "Support"} · ${t.voteCount}</button></div>${
-      can
-        ? select(
-            "detail-status",
-            "Move to",
-            data.settings.steps.map((s) => [s, s]),
-            t.status,
-          )
-        : ""
-    }<details class="task-extra" open><summary>Checklist · ${t.checklist.filter((c) => c.done).length}/${t.checklist.length}</summary>${t.checklist.map((c) => `<label class="control-check"><input type="checkbox" data-check-id="${c.id}" ${c.done ? "checked" : ""} ${can ? "" : "disabled"}>${e(c.title)}</label>`).join("") || "<p>Add smaller steps using Edit details.</p>"}</details><details class="task-extra"><summary>Time and extra details</summary><p>${t.estimate}h planned · ${hours(t)}h logged · ${e(t.effort)}</p>${data.settings.fields.map((f) => `<p><strong>${e(f.name)}</strong>: ${e(t.custom[f.id] ?? "Not set")}</p>`).join("")}${t.time.map((l) => `<p>${e(l.date)} · ${l.hours}h · ${e(member(l.actor))}${l.note ? " · " + e(l.note) : ""}</p>`).join("")}${can ? '<button type="button" class="button secondary" data-detail="time">Log time</button>' : ""}</details><details class="task-extra"><summary>Files · ${t.files.length}</summary>${t.files.map((f) => `<button type="button" class="button secondary" data-file-id="${f.id}">${e(f.name)} · ${Math.ceil(f.size / 1024)} KB</button>`).join("")}${can ? '<label class="field" for="task-attachment">Attach a file (up to 2 MB)</label><input id="task-attachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.csv" class="input">' : ""}<p class="field-hint">Files are private to people who can view this task.</p></details><details class="task-extra" open><summary>Discussion</summary>${t.comments.map((c) => `<article class="task-comment"><strong>${e(member(c.actor))}</strong><small>${e(new Date(c.time).toLocaleString())}</small><p>${e(c.message)}</p>${c.mentions?.length ? `<small>Notified: ${c.mentions.map((id) => e(member(id))).join(", ")}</small>` : ""}</article>`).join("") || "<p>No comments yet.</p>"}${can ? '<button type="button" class="button secondary" data-detail="comment">Add comment</button>' : ""}</details><details class="task-extra"><summary>Change history</summary>${data.events
+    const can = t.canUpdate && !t.archived,
+      titleOf = (id) => e(data.tasks.find((v) => v.id === id)?.title || "Task"),
+      time = (value) => e(showTime(value)),
+      action = (label, name, style = "secondary") =>
+        `<button type="button" class="button ${style}" data-detail="${name}">${label}</button>`,
+      canAsk =
+        !t.help &&
+        !t.archived &&
+        t.status !== "Done" &&
+        (t.canUpdate || t.assignee === data.me);
+    // Opening a task counts as reading its updates.
+    if (data.notices.some((n) => n.taskId === id && !n.read)) {
+      data.notices.forEach((n) => n.taskId === id && (n.read = true));
+      api(base + "/notices", "POST", { taskId: id })
+        .then(ctx.refreshSignals)
+        .catch(() => {});
+    }
+    const links = [
+      t.parentId && `Part of: ${titleOf(t.parentId)}`,
+      (t.blockedBy.length || t.hasHiddenBlockers) &&
+        `Waiting for: ${[...t.blockedBy.map(titleOf), ...(t.hasHiddenBlockers ? ["a private task"] : [])].join(", ")}`,
+      t.duplicateOf && `Same as: ${titleOf(t.duplicateOf)}`,
+      t.relatedIds?.length && `Related: ${t.relatedIds.map(titleOf).join(", ")}`,
+    ].filter(Boolean);
+    const content = `<div class="task-detail-meta"><span>#${t.number} · ${e(t.status)}</span><span>${e(member(t.assignee))}</span>${t.due ? `<span class="${isLate(t.due) && t.status !== "Done" ? "late" : ""}">${e(t.status === "Done" ? showDate(t.due) : dueLabel(t.due))}</span>` : ""}${t.priority === "Normal" ? "" : `<span>${e(t.priority)}</span>`}${t.visibility === "team" ? "" : "<span>Private</span>"}</div>
+    ${t.help ? `<div class="help-box"><p><strong>${t.help.by === data.me ? "You need" : e(member(t.help.by)) + " needs"} help</strong>${t.help.message ? `<br>${e(t.help.message)}` : ""}</p>${can || t.assignee === data.me ? action("Help is no longer needed", "helped") : ""}</div>` : ""}
+    ${t.description ? `<p class="task-description">${e(t.description)}</p>` : ""}${links.map((line) => `<p class="quiet">${line}</p>`).join("")}${t.tags.length ? `<p>${t.tags.map((v) => `<span class="workflow-badge">${e(v)}</span>`).join(" ")}</p>` : ""}
+    ${can ? select("detail-status", "Move to", data.settings.steps.map((s) => [s, s]), t.status) : ""}
+    <div class="workflow-buttons">${can && t.status === "Review" && data.isOwner && data.settings.approval ? action("Approve", "approve", "primary") : ""}${canAsk ? action("Ask for help", "ask") : ""}${t.canEdit ? action("Edit", "edit") : ""}</div>
+    ${canAsk ? `<div id="task-ask" class="ask-box" hidden><label class="field" for="task-help">What do you need help with?</label><textarea class="input" id="task-help" maxlength="300" placeholder="e.g. The Google login gives an error"></textarea>${action("Tell the team", "help", "primary")}</div>` : ""}
+    ${t.checklist.length ? `<h3 class="detail-heading">Checklist · ${t.checklist.filter((c) => c.done).length} of ${t.checklist.length}</h3>${t.checklist.map((c) => `<label class="control-check"><input type="checkbox" data-check-id="${c.id}" ${c.done ? "checked" : ""} ${can ? "" : "disabled"}>${e(c.title)}</label>`).join("")}` : ""}
+    <h3 class="detail-heading">Comments</h3>${t.comments.map((c) => `<article class="task-comment"><strong>${e(member(c.actor))}</strong><small>${time(c.time)}</small><p>${e(c.message)}</p>${c.mentions?.length ? `<small>Told: ${c.mentions.map((id) => e(member(id))).join(", ")}</small>` : ""}</article>`).join("") || '<p class="quiet">No comments yet.</p>'}
+    ${t.canComment ? `<div class="comment-box"><label class="visually-hidden" for="task-message">Write a comment</label><textarea id="task-message" class="input" maxlength="2000" placeholder="Write a comment"></textarea><div><select class="input" id="task-mention" aria-label="Tell someone"><option value="">Tell someone (optional)</option>${data.members.filter((m) => m.id !== data.me).map((m) => `<option value="${m.id}">${e(m.name)}</option>`).join("")}</select>${action("Send", "comment", "primary")}</div></div>` : ""}
+    <details class="task-extra"><summary>Files · ${t.files.length}</summary>${t.files.map((f) => `<button type="button" class="button secondary" data-file-id="${f.id}">${e(f.name)} · ${Math.ceil(f.size / 1024)} KB</button>`).join("")}${can ? '<label class="field" for="task-attachment">Add a file (up to 2 MB)</label><input id="task-attachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.csv" class="input">' : ""}</details>
+    <details class="task-extra"><summary>Hours and other details</summary><p>${t.estimate} hours planned · ${hours(t)} hours spent · Size: ${e(t.effort)}</p>${data.settings.fields.map((f) => `<p><strong>${e(f.name)}</strong>: ${e(t.custom[f.id] ?? "Not set")}</p>`).join("")}${t.time.map((l) => `<p>${e(l.date)} · ${l.hours}h · ${e(member(l.actor))}${l.note ? " · " + e(l.note) : ""}</p>`).join("")}${can ? action("Add hours", "time") : ""}</details>
+    <details class="task-extra"><summary>History</summary>${data.events
       .filter((v) => v.taskId === id)
       .slice()
       .reverse()
       .map(
         (v) =>
-          `<p>${e(v.type.replaceAll("_", " "))}${v.from && v.to && v.from !== v.to ? " · " + e(v.from) + " → " + e(v.to) : ""} · ${e(new Date(v.time).toLocaleString())}</p>`,
+          `<p>${e(v.type.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase()))}${v.from && v.to && v.from !== v.to ? " · " + e(v.from) + " → " + e(v.to) : ""} · ${time(v.time)}</p>`,
       )
-      .join("")}</details>`;
+      .join("")}</details>
+    <div class="workflow-buttons detail-more">${action(t.watching ? "Stop following" : "Follow", "watch")}${action((t.voted ? "Voted" : "Vote") + " · " + t.voteCount, "vote")}${data.isOwner || t.canEdit ? action(t.archived ? "Reopen" : "Archive", "archive") : ""}${data.isOwner && t.archived ? action("Delete for good", "remove", "danger-text") : ""}</div>`;
     const form = openDialog(t.title, "", content);
     form.querySelectorAll("[data-detail]").forEach(
       (button) =>
@@ -1183,21 +1221,38 @@ export async function mountTasks(root, ctx) {
             editTask(t);
             return;
           }
-          if (action === "comment") {
-            ctx.close();
-            return dialog(
-              "Add a comment",
-              `<label class="field" for="task-message">Comment</label><textarea id="task-message" name="message" class="input" required maxlength="2000"></textarea>${select("mention", "Notify someone", [["", "No mention"], ...data.members.map((m) => [m.id, m.name])])}`,
-              "Add comment",
-              (form) =>
-                patch(t, {
-                  action: "comment",
-                  message: field(form, "message"),
-                  mentions: field(form, "mention")
-                    ? [field(form, "mention")]
-                    : [],
-                }),
+          if (action === "ask") {
+            form.querySelector("#task-ask").hidden = false;
+            button.hidden = true;
+            form.querySelector("#task-help").focus();
+            return;
+          }
+          if (action === "help" || action === "helped") {
+            await patch(t, {
+              action: "help",
+              needed: action === "help",
+              message: form.querySelector("#task-help")?.value || "",
+            });
+            detail(id);
+            notify(
+              action === "help"
+                ? "Your team can see that you need help."
+                : "Saved.",
             );
+            return;
+          }
+          if (action === "comment") {
+            const message = form.querySelector("#task-message").value.trim(),
+              mention = form.querySelector("#task-mention").value;
+            if (!message) throw new Error("Write a comment first.");
+            await patch(t, {
+              action: "comment",
+              message,
+              mentions: mention ? [mention] : [],
+            });
+            detail(id);
+            document.querySelector("#task-message")?.focus();
+            return;
           }
           if (action === "time") {
             ctx.close();
@@ -1231,10 +1286,10 @@ export async function mountTasks(root, ctx) {
           if (action === "remove") {
             ctx.close();
             return dialog(
-              "Permanently remove this task?",
-              `<p>The task, comments, checklist and time entries will be removed. Original files remain in Project access. Enter task number <strong>${t.number}</strong> to confirm.</p>` +
+              "Delete this task for good?",
+              `<p>The task and its comments are deleted. You cannot undo this. Type the task number <strong>${t.number}</strong> to confirm.</p>` +
                 input("confirmation", "Task number", "", "number", "required"),
-              "Remove permanently",
+              "Delete for good",
               async (form) => {
                 await api(base + "/tasks/" + t.id, "DELETE", {
                   version: t.version,
@@ -1249,7 +1304,7 @@ export async function mountTasks(root, ctx) {
             ctx.close();
             return dialog(
               t.archived ? "Reopen task?" : "Archive task?",
-              "<p>The task and its history stay saved.</p>",
+              "<p>Nothing is lost. Archived tasks are under Filter.</p>",
               t.archived ? "Reopen" : "Archive",
               () => patch(t, { action: "archive", archived: !t.archived }),
             );
@@ -1260,7 +1315,6 @@ export async function mountTasks(root, ctx) {
               ? { action: "approve", status: "Done" }
               : { action },
           );
-          ctx.close();
           detail(id);
         })),
     );
@@ -1268,7 +1322,6 @@ export async function mountTasks(root, ctx) {
       "change",
       guard(async (ev) => {
         await patch(t, { action: "status", status: ev.target.value });
-        ctx.close();
         detail(id);
       }),
     );
@@ -1280,7 +1333,6 @@ export async function mountTasks(root, ctx) {
             itemId: box.dataset.checkId,
             done: box.checked,
           });
-          ctx.close();
           detail(id);
         })),
     );
@@ -1327,7 +1379,6 @@ export async function mountTasks(root, ctx) {
           base64: btoa(binary),
         });
         await load();
-        ctx.close();
         detail(id);
       }),
     );
@@ -1533,7 +1584,7 @@ export async function mountTasks(root, ctx) {
         result.results
           .map(
             (t) =>
-              `<article class="task-plan"><a href="/${t.role}?workspace=${t.projectId}&view=work">${e(t.title)}</a><p>${e(t.project)} · ${e(t.status)}${t.due ? " · " + e(t.due) : ""}</p></article>`,
+              `<article class="task-plan"><a href="/${t.role}?workspace=${t.projectId}&view=tasks&task=${t.id}">${e(t.title)}</a><p>${e(t.project)} · ${e(t.status)}${t.due ? " · " + e(t.due) : ""}</p></article>`,
           )
           .join("") || "<p>No accessible tasks match.</p>";
     });
@@ -1597,7 +1648,11 @@ export async function mountTasks(root, ctx) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
+  if (start.updates) tab = "notices";
   await load();
+  if (active() && start.task) detail(start.task);
+  if (active() && start.add && enabled("enabled") && data.canAdd) editTask();
+  return load;
 }
 export async function mountRequestPage(root) {
   const params = new URLSearchParams(location.search),

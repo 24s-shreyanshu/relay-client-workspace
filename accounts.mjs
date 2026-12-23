@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { verifyIdentity } from './identity.mjs';
-import { projectForAccount } from './workspace-controls.mjs';
+import { applyJoinRole, projectForAccount } from './workspace-access.mjs';
+import { unifyStatuses } from './workspace-leads.mjs';
 
 export async function handleAccountApi(db, request, response, path, body, auth) {
   const { fail, result, developer, googleAccount, readCookie, publicProject, passwordHash, startDeveloperSession, loginLimit, recordAttempt, verifyPassword } = auth;
@@ -65,8 +66,8 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
     const owned = await db.all('SELECT * FROM projects WHERE owner = ? ORDER BY ' + db.projectOrder, owner);
     const joined = await db.all('SELECT projects.* FROM projects JOIN project_members ON project_members.project_id = projects.id WHERE project_members.owner = ? AND projects.owner <> ? ORDER BY project_members.joined_at DESC', owner, owner);
     const cards = [];
-    for (const row of joined) { const visible = await projectForAccount(db,row,owner,publicProject); cards.push({id:row.id,code:row.code,name:visible.name,role:'mediator',recordCount:visible.rows.length}); }
-    return result({workspaces:[...owned.map(row=>({id:row.id,code:row.code,name:JSON.parse(row.data).name,role:'developer',recordCount:JSON.parse(row.data).rows.length})),...cards]});
+    for (const row of joined) { const visible = await projectForAccount(db,row,owner); cards.push({id:row.id,code:row.code,name:visible.name,role:'mediator',access:visible.role,recordCount:visible.rows.length}); }
+    return result({workspaces:[...owned.map(row=>({id:row.id,code:row.code,name:JSON.parse(row.data).name,role:'developer',access:'owner',recordCount:JSON.parse(row.data).rows.length})),...cards]});
   }
   if (path === '/api/account/join' && method === 'POST') {
     const { address, now, attempts } = await loginLimit(db, request, 'join');
@@ -79,8 +80,11 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
       return result({ error: 'That project ID or password is incorrect.' }, 401);
     }
     const settings = row && await db.get('SELECT shared_join FROM workspace_settings WHERE project_id=?',row.id);
-    if (row.owner !== owner && (settings?.shared_join === 0 || await db.get('SELECT owner FROM project_member_blocks WHERE owner=? AND project_id=?',owner,row.id))) fail(403,'This workspace requires a personal invitation from its developer.');
-    if (row.owner !== owner) await db.run('INSERT INTO project_members (owner, project_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (owner, project_id) DO NOTHING', owner, row.id, Date.now());
+    if (row.owner !== owner && (settings?.shared_join === 0 || await db.get('SELECT owner FROM project_member_blocks WHERE owner=? AND project_id=?',owner,row.id))) fail(403,'This project needs a personal invitation from its owner.');
+    if (row.owner !== owner && !await db.get('SELECT owner FROM project_members WHERE owner=? AND project_id=?', owner, row.id)) {
+      await db.run('INSERT INTO project_members (owner, project_id, joined_at) VALUES (?, ?, ?) ON CONFLICT (owner, project_id) DO NOTHING', owner, row.id, Date.now());
+      await applyJoinRole(db, row, owner);
+    }
     return result({ id: row.id, role: row.owner === owner ? 'developer' : 'mediator' });
   }
   if (path === '/api/account/recover' && method === 'POST') {
@@ -115,7 +119,7 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
   const membership = path.match(/^\/api\/account\/projects\/([a-f0-9-]+)\/membership$/);
   if (membership && method === 'DELETE') {
     const row = await memberProject(owner, membership[1]);
-    if (row.owner === owner) fail(403, 'Developers must use Delete workspace to remove a workspace they own.');
+    if (row.owner === owner) fail(403, 'You own this project. Use Delete project to remove it.');
     await db.run('DELETE FROM project_members WHERE owner = ? AND project_id = ?', owner, row.id);
     // Do not let a legacy project cookie silently restore a removed membership.
     const legacyToken = readCookie(request, 'relay_mediator');
@@ -125,16 +129,16 @@ export async function handleAccountApi(db, request, response, path, body, auth) 
   const match = path.match(/^\/api\/account\/projects\/([a-f0-9-]+)$/);
   if (match && method === 'GET') {
     const row = await memberProject(owner, match[1]);
-    return result({ project: await projectForAccount(db, row, owner, publicProject), role: row.owner === owner ? 'developer' : 'mediator' });
+    return result({ project: await projectForAccount(db, await unifyStatuses(db, row), owner), role: row.owner === owner ? 'developer' : 'mediator' });
   }
   if (match && (method === 'PATCH' || method === 'DELETE')) {
     const row = await memberProject(owner, match[1]);
-    if (row.owner !== owner) fail(403, 'Only the developer can rename or delete this shared workspace.');
+    if (row.owner !== owner) fail(403, 'Only the owner can rename or delete this project.');
     if (method === 'PATCH') {
       const name = typeof body.name === 'string' ? body.name.trim() : '';
-      if (!name || name.length > 80) fail(400, 'Enter a workspace name up to 80 characters.');
+      if (!name || name.length > 80) fail(400, 'Enter a project name up to 80 characters.');
       const data = JSON.parse(row.data);
-      if (body.expectedName !== data.name) fail(409, 'The workspace was renamed. Refresh the page and try again.');
+      if (body.expectedName !== data.name) fail(409, 'The project was renamed. Refresh the page and try again.');
       await db.run('UPDATE projects SET data = ? WHERE id = ?', JSON.stringify({ ...data, name }), row.id);
       return result({});
     }

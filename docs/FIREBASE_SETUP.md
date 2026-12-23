@@ -1,6 +1,6 @@
 # Google sign-in for WorkManaGVi
 
-Everyone signs in with Google before choosing Developer or Mediator. Firebase verifies Google identities. Project data and workspace permissions remain in WorkManaGVi's private database.
+Everyone signs in with Google before creating or joining a project. Firebase verifies Google identities. Project data and workspace permissions remain in WorkManaGVi's private database.
 
 ## Firebase setup
 
@@ -29,8 +29,8 @@ Use the Google account previously connected to WorkManaGVi. It opens the same wo
 ## Verify
 
 - Signed-out visits to `/workspaces`, `/developer`, and `/mediator` show only Continue with Google.
-- Developer and Mediator choices appear after Google verification.
-- Developer creates a workspace. Mediator signs into their own Google account, then joins with the project ID and password.
+- Create a project and Join a project appear after Google verification.
+- One person creates a project. Others sign in with their own Google account, then join with the project ID and password or a personal link.
 - Signing out and back in restores saved memberships.
 - An account cannot access another project's client data simply by choosing a role.
 

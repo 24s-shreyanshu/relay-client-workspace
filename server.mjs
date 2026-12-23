@@ -13,7 +13,7 @@ const files = new Map([
   ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
   ['/inter-latin.woff2', ['inter-latin.woff2', 'font/woff2']],
   ['/heading.woff2', ['heading.woff2', 'font/woff2']],
-  ...['task-ui.js','import-fields.js','feature-strip.js','workflow-showcase.js','workflows.js','import-ui.js','vendor/import-parser.js','vendor/pdf.worker.min.mjs'].map(f=>['/'+f,[f,'text/javascript; charset=utf-8']]),
+  ...['task-ui.js','home-ui.js','board-ui.js','team-ui.js','settings-ui.js','paste-ui.js','paste-parser.js','lead-status.js','dates.js','import-fields.js','feature-strip.js','workflow-showcase.js','workflows.js','import-ui.js','vendor/import-parser.js','vendor/pdf.worker.min.mjs'].map(f=>['/'+f,[f,'text/javascript; charset=utf-8']]),
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/dm-sans.woff2', ['dm-sans.woff2', 'font/woff2']],

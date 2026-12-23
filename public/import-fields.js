@@ -1,4 +1,4 @@
-const statuses = ['New', 'In progress', 'Awaiting review', 'Completed'];
+import { allStatuses as statuses } from './lead-status.js';
 const isoDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10) === value;
 export function fileFields(headers, rows) {
   if (!Array.isArray(headers) || !headers.length || headers.length > 20) throw new Error('Automatic tables need between 1 and 20 named columns.');

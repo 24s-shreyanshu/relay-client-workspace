@@ -61,7 +61,8 @@ test('Google-first workspaces enforce ownership, mediator permissions, presence 
   assert.equal((await bob('account/projects/'+first.id)).data.project.canEdit,false);
   const edit={schemaVersion:1,rowVersion:0,values:{client:'Sample client',status:'Completed'}};
   assert.equal((await bob('mediator/projects/'+first.id+'/rows/'+populated.rows[0].id,'PATCH',edit)).data.code,'edit_permission_required');
-  assert.equal((await bob('workspaces/'+first.id+'/people')).status,403);
+  // Teammates see names and roles, never emails or the change log.
+  const team=await bob('workspaces/'+first.id+'/people');assert.equal(team.status,200);assert.equal(team.data.people.length,2);assert.equal('changes' in team.data,false);assert.equal(JSON.stringify(team.data).includes('@'),false);
   assert.equal((await guest('workspaces/'+first.id+'/presence')).status,401);
   assert.equal((await legacy('workspaces/'+first.id+'/presence')).status,401);
   assert.equal((await bob('workspaces/'+first.id+'/permissions/'+bobOwner,'PATCH',{canEdit:true})).status,403);
@@ -192,7 +193,7 @@ test('Google-first workspaces enforce ownership, mediator permissions, presence 
   assert.equal((await alice('account/projects/'+second.id,'PATCH',{name:'Renamed build',expectedName:second.name})).status,200);
   assert.equal((await alice('account/projects/'+second.id,'PATCH',{name:'Stale name',expectedName:second.name})).status,409);
   const renamed=(await charlie('account/projects/'+second.id)).data.project;
-  assert.equal(renamed.name,'Renamed build');assert.deepEqual({...renamed,name:second.name,canEdit:true,editableColumnIds:originalSecond.editableColumnIds,editableRowIds:originalSecond.editableRowIds,canManagePipeline:originalSecond.canManagePipeline},originalSecond);
+  assert.equal(renamed.name,'Renamed build');assert.deepEqual({...renamed,name:second.name,canEdit:true,editableColumnIds:originalSecond.editableColumnIds,editableRowIds:originalSecond.editableRowIds,canManagePipeline:originalSecond.canManagePipeline,role:originalSecond.role,viewFingerprint:originalSecond.viewFingerprint},originalSecond);
   assert.equal((await alice('account/projects/'+second.id,'DELETE',{confirmationCode:'wrong'})).status,400);
   assert.equal((await charlie('account/projects/'+second.id)).status,200);
   const charlieOwner=db.prepare('SELECT owner FROM account_identities WHERE subject = ?').get('scopegivi-test:charlie').owner;
@@ -208,5 +209,5 @@ test('Google-first workspaces enforce ownership, mediator permissions, presence 
   assert.equal((await alice('developer/workspace')).data.projects.length,2);
   assert.deepEqual((await alice('account/projects/11111111-1111-1111-1111-111111111111')).data.project.rows,oldData.rows);
   db.close();
- } finally { const exited=once(server,'exit');server.kill();await exited;await rm(dir,{recursive:true,force:true}); }
+ } finally { const exited=once(server,'exit');server.kill();await exited;await rm(dir,{recursive:true,force:true}).catch(()=>{}); }
 });

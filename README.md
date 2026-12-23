@@ -1,6 +1,8 @@
 # WorkManaGVi
 
-WorkManaGVi gives developers and mediators a private shared client workspace. Everyone signs in with Google at `/workspaces` first, then chooses Developer or Mediator. Developers create projects and configure client tables. Mediators join with the project ID and password shared by a developer. Both roles can return to their saved workspaces from the same account.
+A simple place for a team's tasks and leads. People paste leads from Excel, see each other's work and ask for help. Everyone signs in with Google at `/workspaces`, then creates a project or joins one with the project ID and password, or with a personal invitation.
+
+A project has five pages: **Home** (my work, who needs help, what the team is doing), **Leads** (table and board), **Tasks**, **Team** and **Settings** (owner and admins only).
 
 ## Run locally
 
@@ -10,19 +12,21 @@ Local development uses SQLite in `work/`. Set `DATABASE_URL` for PostgreSQL. Pro
 
 ## Authentication and existing workspaces
 
-Google sign-in is the only public entry. A server-side session must carry verified Google sign-in proof before any project data, role workspace, or recovery action is available. Choosing Developer or Mediator does not grant access to another person's project.
+Google sign-in is the only public entry. A server-side session must carry verified Google sign-in proof before any project data, project page, or recovery action is available. The addresses `/developer` (projects a person owns) and `/mediator` (projects a person joined) stay the same so older links keep working; the server decides access from the saved role, never from the address.
 
 Existing Google-linked accounts retain their original workspace ownership. An active, unlinked legacy account session can be upgraded by verified Google sign-in. After Google sign-in, older username-based accounts can also be recovered using Recover existing workspaces. Recovery requires the previous password and transfers project ownership and saved memberships without changing client records. Accounts already connected to a sign-in identity cannot be recovered into another account. No account matching is done by email alone.
 
-Compatibility password-session endpoints can prove a legacy account for linking, but those sessions cannot access project data without Google verification. Mediator project passwords are invitation credentials used after Google sign-in.
+Compatibility password-session endpoints can prove a legacy account for linking, but those sessions cannot access project data without Google verification. Project passwords are invitation credentials used after Google sign-in.
 
 ## Deployment
 
 Deploy this repository to the existing Vercel project using Node.js 24. Keep the private Blob connection or configure pooled PostgreSQL. The application initializes its additive database schema on the first request. Keep the existing storage and cookie identifiers when upgrading to preserve data and preferences.
 
-## Client records
+## Leads
 
-Developers configure field names and types. Each Status field has an in-table dropdown with New, In progress, Awaiting review, and Completed. Updates retain the other client fields and use schema and row versions to protect against conflicting edits. Changing a project password revokes mediator memberships and prior invitation sessions.
+Owners and admins choose the columns. A project holds up to 1,000 leads and 20 columns, 50 leads on a page. Rows copied from Excel or Google Sheets can be pasted straight onto the Leads page (Ctrl + V): headings are matched to the columns, dates are read day first or month first, repeated leads are left out, and nothing is saved before the check screen is confirmed. CSV, XLSX and selectable-text PDF files work too.
+
+Each lead has one status, shared by the table and the board: New, Contacted, In progress, Proposal sent, Won, Lost. Older values (Assigned, Qualified, Awaiting review, Completed) stay on the leads that use them. Each lead can have one person and one next step with a date. Saving checks the table and lead versions, so two people cannot overwrite each other.
 
 ## Tests
 
@@ -32,34 +36,30 @@ Run `npm test`. Tests use isolated SQLite databases and signed test identities a
 
 The site uses an original WorkManaGVi W route mark, SVG/ICO favicon, and a 7.4-second cinematic startup film at 60 fps, with dedicated landscape and portrait edits. The intro plays once per tab, includes optional sound and a skip control, respects reduced-motion preferences, and can be replayed from the homepage footer. Motion source and rendering notes are in `motion/README.md`.
 
-## Workspace card actions
+## Roles
 
-Each saved workspace has a three-dot menu. Developers can rename it, edit its table or client records, and permanently delete it after entering the project ID. Deletion removes its records and all mediator memberships. Mediators can edit client records or remove their own membership; removal leaves the shared project intact and they can rejoin with valid project credentials. All actions require Google authentication and server-side ownership or membership checks.
+| Role | Can do |
+| --- | --- |
+| Viewer | Look at leads and tasks, and comment |
+| Member | Also add and edit leads, take a lead, add tasks and ask for help |
+| Admin | Also delete leads, change columns, manage people, settings and all tasks |
+| Owner | Also rename or delete the project, and choose admins |
 
-## Mediator permissions, presence, and change history
+The owner chooses which role new people get, and can change a role on the Team page. **Settings → Limits** is optional: it narrows one person to chosen columns or leads, or asks for approval of their changes. Saving limits replaces the role; choosing a role removes the limits. The server checks every request.
 
-Developers open **Control** above the client table. The activity button at the top right, or **Activity & people** inside Control, opens member activity and the editing master switches. Every mediator, including existing members, starts view-only unless the developer grants editing for that person and project. This permission applies to records and status fields; table layout, deleting records, and project administration remain developer-only. Permission removal is enforced by the server on the next write, and leaving or rotating the project password clears grants. Record edits and permission changes are attributed to the authenticated account in Recent changes. The latest 50 entries are shown and up to 200 retained; this is a bounded operational history, not a permanent audit archive.
+## Upgrading from the version with Developer and Mediator
 
-The green dot and laptop show people actively using this workspace. Heartbeats run about every 30 seconds while the tab is visible. A live person must have a current Google session, workspace access, a heartbeat within 75 seconds, and activity within two minutes. Background tabs report away; disconnected tabs age out. Signed in counts unique authorized people with an unexpired Google session that opened the workspace, even if currently idle or away. Tabs and devices are deduplicated by account, and signing out removes the relevant session's presence. Only developers can view the member identities and edit history; mediators see aggregate counts and their own editing permission.
+- The database gets three new tables on the first request. No table or lead is removed.
+- People who joined earlier keep exactly the access they had. Someone without edit rights is a Viewer; someone with chosen columns or rows keeps those limits. Choose Member on the Team page to open up their access.
+- New people get the role set under **Team → People who join this way start as**. In projects made before this version it is Viewer until the owner changes it.
+- The separate pipeline stage and the table status become one status, once for each lead. A stage fills a blank or New status, and Won or Lost also replaces an open status. Otherwise the table status stays. The unused value is shown on the lead.
+- Tasks made earlier stay private if they were private. New tasks are visible to everyone in the project unless “Private” is chosen.
+- Tasks stay off in projects where they were off. Turn them on from the Tasks page.
 
-The existing database backend stores presence as well as project data. For high concurrent traffic, configure pooled PostgreSQL rather than the small-workspace Blob snapshot backend.
+## More
 
-## Control: assign editable columns and rows
+- [Leads, roles, suggestions, invitations and imports](docs/WORKFLOWS.md)
+- [Task tools and their limits](docs/PROJECT_TOOLS.md)
+- [Firebase setup](docs/FIREBASE_SETUP.md)
 
-Developers open Control from the client-table toolbar or sidebar, or directly from an owned workspace card (also in its three-dot menu). Choose a mediator, enable editing, select the editable columns, and choose all rows or specific client rows. Save control applies the assignment to that person in that workspace. These are editing restrictions; authorized mediators can still view the client table.
-
-Record forms and status menus respect those assignments, and the API rejects changes to unassigned columns or rows. Partial mediator updates preserve locked fields. Assignments and client edits appear in Recent changes. Live presence refreshes the current assignment so an open mediator form can lose editing access safely. Saving checks the current table version and permission revision to prevent stale settings from overwriting newer changes.
-
-Existing editing grants keep their prior access until the developer configures Control. Saving an explicit column selection locks new columns by default. All rows includes future rows; Only selected rows does not. Deleting assigned rows or columns never grants replacement cells. Turning editing off and on preserves the selected limits. Leaving a workspace or changing its project password removes its permission settings.
-
-## Workspace workflows
-
-WorkManaGVi now includes private viewing scopes, email-bound invitations, edit approvals and restoration, an assigned lead pipeline with in-app follow-ups, and self-service CSV/XLSX/selectable-text PDF imports. See [workflow behavior and limits](docs/WORKFLOWS.md). Run `npm run build` before serving to generate the local browser import parser and PDF worker; Vercel runs this build automatically.
-
-The public homepage also includes a lightweight 12-second workflow video with four selectable chapters: Import, Control, Review, and Follow up. It uses example data, offers pause/play, pauses out of view, and defaults to a still poster for reduced motion. See `motion/README.md` for rendering instructions.
-
-A narrow scrolling photo strip sits directly below the public navigation and above the hero. It illustrates five app features with large-type vector previews and synthetic demo data, with Day/Dark assets and a high-contrast ink gradient, without visible controls. The animated workflow tour remains in the hero.
-
-Developers can use **Upload CSV / PDF** from the client table’s **More** menu. Empty workspaces automatically build fields from the file headers, preview the records, and save the new table on confirmation. Existing tables keep their records and use the add-records flow. Selectable-text table PDFs are supported; scanned PDFs need OCR or conversion first.
-
-Optional project planning is available in **Tasks → Start simple**. Owners can enable Planning, Progress reports, Extra details, Simple rules and Work requests under **Tasks → More → Project tools**. See [feature coverage and setup requirements](docs/PROJECT_TOOLS.md) for the supplied Jira feature list, simple labels, implemented behavior and limitations.
+Run `npm run build` before serving to generate the browser import parser and PDF worker; Vercel runs this build automatically. The existing database backend stores presence as well as project data. For many people at once, configure pooled PostgreSQL rather than the small-workspace Blob snapshot backend.

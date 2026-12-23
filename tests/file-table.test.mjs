@@ -8,7 +8,8 @@ test('File headers preserve names and order, infer compatible types, and reject 
  const headers=['Business name','Email address','Phone number','Status','Follow-up date','₹ Budget'];
  const rows=[{values:['Northstar','hello@example.invalid','0012345678','New','2026-12-15','2500']}];
  assert.deepEqual(fileFields(headers,rows).map(({name,type})=>({name,type})),headers.map((name,i)=>({name,type:['text','email','phone','status','date','text'][i]})));
- assert.equal(fileFields(['Status'],[{values:['Contacted']}])[0].type,'text');
+ assert.equal(fileFields(['Status'],[{values:['Contacted']}])[0].type,'status');
+ assert.equal(fileFields(['Status'],[{values:['Waiting on legal']}])[0].type,'text');
  assert.equal(fileFields(['Email'],[{values:['Not supplied']}])[0].type,'text');
  assert.equal(fileFields(['Date'],[{values:['2026-02-31']}])[0].type,'text');
  assert.throws(()=>fileFields(['Name','name'],[]),/unique name/);

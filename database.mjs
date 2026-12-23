@@ -111,6 +111,17 @@ const schema = `
     project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
     data TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS project_roles (
+    owner TEXT NOT NULL, project_id TEXT NOT NULL, role TEXT NOT NULL, updated_at BIGINT NOT NULL,
+    PRIMARY KEY (owner, project_id),
+    FOREIGN KEY (owner, project_id) REFERENCES project_members(owner, project_id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS workspace_options (
+    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, join_role TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS workspace_invitation_roles (
+    invitation_id TEXT PRIMARY KEY REFERENCES workspace_invitations(id) ON DELETE CASCADE, role TEXT NOT NULL
+  );
   CREATE INDEX IF NOT EXISTS projects_owner ON projects (owner);
   CREATE INDEX IF NOT EXISTS developer_sessions_expires ON developer_sessions (expires);
   CREATE INDEX IF NOT EXISTS mediator_sessions_project ON mediator_sessions (project_id);

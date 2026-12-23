@@ -39,7 +39,7 @@ test('Private viewing, approval, rollback, invitations, pipeline and private imp
   await alice(`developer/projects/${id}/rows/${p.rows[0].id}`,'PATCH',{schemaVersion:1,rowVersion:p.rows[0].version,values:{...p.rows[0].values,status:'Completed'}});
   const conflicting=(await alice(root+'/history')).data.history.find(r=>r.changes.some(c=>c.after==='New'));
   assert.equal((await alice(root+'/history/'+conflicting.id,'POST',{reason:'Stale restoration'})).status,409);
-  const people=(await alice(root+'/people')).data.people;const aliceId=people.find(p=>p.role==='developer').id;
+  const people=(await alice(root+'/people')).data.people;const aliceId=people.find(p=>p.role==='owner').id;
   assert.equal((await alice(root+'/pipeline/'+p.rows[0].id,'PUT',{version:0,stage:'Assigned',assignee:bobId,due:'2026-12-14',nextAction:'Call prospect',complete:false})).status,200);
   assert.equal((await bob(root+'/pipeline')).data.rows.length,1);assert.equal((await carol(root+'/pipeline')).status,404);
   const follow={version:1,stage:'Won',assignee:bobId,due:'2026-12-14',nextAction:'Call prospect',complete:false,reason:'Client agreed'};

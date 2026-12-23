@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { put, get, del } from '@vercel/blob';
+import { maxRows } from './workspace-access.mjs';
+import { recordWorkspaceChange } from './workspace-controls.mjs';
 import { clean, fail } from './workspace-features.mjs';
 const hash = s=>createHash('sha256').update(s).digest('hex');
 const fileLimit=2*1024*1024;
@@ -15,7 +17,7 @@ function identityKeys(values,columns){
  }
  if(!keys.length)keys.push('exact:'+hash(JSON.stringify(columns.map(c=>(values[c.id]||'').trim().toLowerCase()))));return keys;
 }
-function plan(project,body){
+function plan(project,body,newColumns){
  const data=JSON.parse(project.data);
  if(body.schemaVersion!==data.schemaVersion||body.rowsVersion!==(data.rowsVersion||0))fail(409,'The table changed. Refresh the import preview.');
  if(!Array.isArray(body.mapping)||!body.mapping.length||body.mapping.length>20||!Array.isArray(body.rows)||!body.rows.length||body.rows.length>1000)fail(400,'Choose fields and at least one row to import.');
@@ -27,10 +29,11 @@ function plan(project,body){
   if(!m||typeof m!=='object'||!Number.isInteger(m.source)||m.source<0||m.source>=50)fail(400,'Choose valid source columns.');
   if(tableMode==='file'&&m.target!=='new')fail(400,'Automatic tables must use the file fields.');
   let c=columns.find(c=>c.id===m.target);
+  if(!c&&m.target==='new'&&!newColumns)fail(403,'Only the owner or an admin can add new columns. Match this column to an existing one or leave it out.');
   if(!c){if(m.target!=='new'||typeof m.name!=='string'||!m.name.trim()||m.name.trim().length>60||!['text','email','phone','date','status'].includes(m.type))fail(400,'Choose valid target fields.');c={id:'import-'+i+'-'+hash(m.name).slice(0,12),name:m.name.trim(),type:m.type};if(tableMode==='file'&&names.has(c.name.toLowerCase()))fail(400,'Give each file field a unique name.');names.add(c.name.toLowerCase());columns.push(c);}
   if(targets.has(c.id))fail(400,'Map each destination field once.');targets.add(c.id);mapping.push({source:m.source,column:c});
  }
- if(columns.length>20)fail(400,'This workspace supports up to 20 columns. Map to existing fields or remove an unused field.');
+ if(columns.length>20)fail(400,'A project can have up to 20 columns. Match to an existing column or leave one out.');
  const seen=new Set();for(const r of data.rows)for(const k of identityKeys(r.values,columns))seen.add(k);
  const rows=[],errors=[],duplicates=[];
  for(const [i,r]of body.rows.entries()){
@@ -42,8 +45,8 @@ function plan(project,body){
   if(duplicate){duplicates.push(i+1);if(body.duplicateMode!=='include')continue;}
   for(const key of keys)seen.add(key);rows.push({values,sourceRow:r.sourceRow,...(r.page&&{page:r.page})});
  }
- if(data.rows.length+rows.length>200)errors.push({row:0,message:`This workspace has room for ${200-data.rows.length} more records; this import contains ${rows.length}.`});
- const fingerprint=hash(JSON.stringify({data,rows:body.rows,mapping:body.mapping,duplicateMode:body.duplicateMode,tableMode,filename:body.filename,digest:body.digest}));
+ if(data.rows.length+rows.length>maxRows)errors.push({row:0,message:`This project has room for ${maxRows-data.rows.length} more leads, and you are adding ${rows.length}.`});
+ const fingerprint=hash(JSON.stringify({data,rows:body.rows,mapping:body.mapping,duplicateMode:body.duplicateMode,tableMode,filename:body.filename,digest:body.digest,...(body.pasted===true&&{pasted:true})}));
  return {data,columns,rows,summary:{add:rows.length,duplicates:duplicates.length,duplicateRows:duplicates,errors,newColumns:tableMode==='file'?columns.length:columns.length-data.columns.length,tableMode},fingerprint};
 }
 function sourceFile(body){
@@ -69,9 +72,9 @@ export async function saveSource(db,request,project,source){
  await db.run('INSERT INTO workspace_sources(id,project_id,filename,mime,digest,location,size,created_at) VALUES(?,?,?,?,?,?,?,?)',saved.id,project.id,saved.filename,saved.mime,saved.digest,saved.location,saved.size,Date.now());return saved;
 }
 export async function cleanupSourceFiles(locations){
- for(const location of locations||[]){try{if(location.startsWith('https://'))await del(location);else if(location.startsWith(sourceDir()+'/'))await rm(location,{force:true});}catch(e){console.error('Private source cleanup pending',e.name);}}
+ for(const location of locations||[]){try{if(location.startsWith('https://'))await del(location);else if(location.startsWith(sourceDir()+sep))await rm(location,{force:true});}catch(e){console.error('Private source cleanup pending',e.name);}}
 }
-export async function handleImports(db,request,project,action,target,body){
+export async function handleImports(db,request,project,action,target,body,{actor,newColumns}){
  if(action==='sources'&&request.method==='GET'){
   if(!target)return {sources:(await db.all('SELECT id,filename,mime,size,created_at FROM workspace_sources WHERE project_id=? ORDER BY created_at DESC',project.id))};
   const file=await db.get('SELECT * FROM workspace_sources WHERE project_id=? AND id=?',project.id,target);if(!file)fail(404,'Source file not found.');
@@ -79,21 +82,24 @@ export async function handleImports(db,request,project,action,target,body){
   return {filename:file.filename,mime:file.mime,base64:bytes.toString('base64')};
  }
  if(action==='imports'&&request.method==='POST'&&['preview','commit'].includes(target)){
-  if(!/^[a-f0-9]{64}$/.test(body.digest||''))fail(400,'Select the original file again.');
+  // Pasted rows have no original file to keep.
+  const pasted=body.pasted===true;
+  if(!pasted&&!/^[a-f0-9]{64}$/.test(body.digest||''))fail(400,'Select the original file again.');
   if(target==='commit'){
    if(!/^[a-f0-9-]{36}$/.test(body.batchId||''))fail(400,'Invalid import batch.');
    const existing=await db.get('SELECT * FROM workspace_imports WHERE id=?',body.batchId);
    if(existing){if(existing.project_id!==project.id)fail(409,'Use a new import batch.');const saved=JSON.parse(existing.summary);if(saved.planHash!==body.previewHash)fail(409,'This batch was already used for another preview.');return {...saved,idempotent:true};}
   }
-  const p=plan(project,body);if(target==='preview')return {...p.summary,previewHash:p.fingerprint};
+  const p=plan(project,body,newColumns);if(target==='preview')return {...p.summary,previewHash:p.fingerprint};
   if(body.previewHash!==p.fingerprint)fail(409,'The preview changed. Validate it again before importing.');
-  if(p.summary.errors.length)fail(400,'Fix the invalid rows before importing.');if(!p.rows.length)fail(400,'No new records to import.');
-  const source=await saveSource(db,request,project,sourceFile(body));
-  const rows=p.rows.map(r=>({id:randomUUID(),values:r.values,source:{id:source.id,filename:source.filename,row:r.sourceRow,...(r.page&&{page:r.page})}}));
+  if(p.summary.errors.length)fail(400,'Fix the invalid rows before importing.');if(!p.rows.length)fail(400,'There are no new leads to add.');
+  const source=pasted?null:await saveSource(db,request,project,sourceFile(body));
+  const rows=p.rows.map(r=>({id:randomUUID(),values:r.values,...(source&&{source:{id:source.id,filename:source.filename,row:r.sourceRow,...(r.page&&{page:r.page})}})}));
   const next={...p.data,columns:p.columns,rows:[...p.data.rows,...rows],rowsVersion:(p.data.rowsVersion||0)+1,schemaVersion:p.data.schemaVersion+(JSON.stringify(p.columns)!==JSON.stringify(p.data.columns)?1:0)};
   await db.run('UPDATE projects SET data=? WHERE id=?',JSON.stringify(next),project.id);
   const summary={added:rows.length,skipped:p.summary.duplicates,planHash:p.fingerprint};
-  await db.run('INSERT INTO workspace_imports(id,project_id,summary) VALUES(?,?,?)',body.batchId,project.id,JSON.stringify(summary));return summary;
+  await db.run('INSERT INTO workspace_imports(id,project_id,summary) VALUES(?,?,?)',body.batchId,project.id,JSON.stringify(summary));
+  await recordWorkspaceChange(db,project.id,actor,'leads_added',rows.length+(rows.length===1?' lead':' leads'));return summary;
  }
  fail(405,'This import action is unavailable.');
 }
