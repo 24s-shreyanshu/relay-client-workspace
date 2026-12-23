@@ -8,6 +8,7 @@ const kinds = ["Goal", "Feature", "Task", "Fix", "Request", "Step"],
   priorities = ["Low", "Normal", "High", "Urgent"];
 const initial = () => ({
   revision: 0,
+  nextNumber: 1,
   settings: {
     enabled: false,
     planning: false,
@@ -321,7 +322,10 @@ function createTask(s, body, actor, members, { request = false } = {}) {
   t = {
     ...t,
     id: randomUUID(),
-    number: s.tasks.reduce((n, t) => Math.max(n, t.number), 0) + 1,
+    number: Math.max(
+      s.nextNumber || 1,
+      s.tasks.reduce((n, t) => Math.max(n, t.number), 0) + 1,
+    ),
     creator: actor,
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -340,6 +344,7 @@ function createTask(s, body, actor, members, { request = false } = {}) {
   noCycles(s, t, "blockedBy");
   noCycles(s, t, "duplicateOf");
   transition(s, t, "To do", body.approve, false);
+  s.nextNumber = t.number + 1;
   s.tasks.push(t);
   automate(s, t, members, "created");
   event(s, actor, "created", t, { to: t.status });
@@ -947,7 +952,7 @@ export async function handlePlanning(db, request, path, body, auth) {
         (r.action === "assign" && !members.some((m) => m.id === r.value))
       )
         fail(400, "Choose a valid rule.");
-      r.value = text(r.value, 100);
+      r.value = text(r.value, r.action === "tag" ? 30 : 100);
       if (!r.value) fail(400, "Add a rule value.");
       s.rules.push(r);
     } else if (method === "DELETE" && target)

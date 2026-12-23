@@ -395,6 +395,8 @@ test("Project tasks preserve client data and enforce task privacy, editing scope
       (await state()).tasks.some((t) => t.id === removal),
       false,
     );
+    const nextId = await create({ title: "Next task" });
+    assert((await task(nextId)).number > removable.number);
     assert.deepEqual(
       (await alice("account/projects/" + p.id)).data.project,
       original,
