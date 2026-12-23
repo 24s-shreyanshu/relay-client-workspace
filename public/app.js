@@ -73,7 +73,7 @@ function escape(value = '') {
 }
 
 function brand() {
-  return '<span class="brand"><svg class="brand-mark" width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 18 22 46 32 26 42 46 52 18" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="18" r="2.5" fill="currentColor"/><circle cx="52" cy="18" r="2.5" fill="currentColor"/></svg><span class="brand-wordmark">Work<span class="brand-accent">ManaGVi</span></span></span>';
+  return '<a class="brand brand-home" href="/" aria-label="WorkManaGVi home"><svg class="brand-mark" width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 18 22 46 32 26 42 46 52 18" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="18" r="2.5" fill="currentColor"/><circle cx="52" cy="18" r="2.5" fill="currentColor"/></svg><span class="brand-wordmark">Work<span class="brand-accent">ManaGVi</span></span></a>';
 }
 
 function themeSwitch() {
@@ -615,7 +615,7 @@ function inputPassword(label, autocomplete, minimum = 8) {
 function renderLanding() {
   app.innerHTML = `<main class="landing" id="main-content">
     <header class="landing-nav">
-      <a class="brand-home" href="/" aria-label="WorkManaGVi home">${brand()}</a>
+      ${brand()}
       <nav aria-label="Main navigation">
         ${themeSwitch()}
         <a class="nav-text" href="#how-it-works">How it works</a>
@@ -830,7 +830,7 @@ function postGoogleDestination() {
 
 function renderAccountLogin(register = false, message = '') {
   app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header"><a href="/" class="brand-home" aria-label="WorkManaGVi home">${brand()}</a><div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
+    <div class="signin-header">${brand()}<div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
     <div class="auth-layout">${authStory()}<div class="signin-card google-entry-card">
       <span class="auth-role-label">${icon('shield', 16)} STEP 1 / SIGN IN</span>
       <h1>Sign in to WorkManaGVi</h1>
@@ -851,7 +851,7 @@ async function renderAccountWorkspaces() {
   workspaceCards = data.workspaces;
   const name = account.identities.find(identity => identity.display_name)?.display_name || account.identities.find(identity => identity.email)?.email || account.identities.find(identity => identity.phone)?.phone || account.username;
   app.innerHTML = `<main class="workspace-hub" id="main-content">
-    <header class="hub-header"><a class="brand-home" href="/" aria-label="WorkManaGVi home">${brand()}</a><div class="header-actions">${themeSwitch()}<button class="button secondary top-action" data-action="account-sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div></header>
+    <header class="hub-header">${brand()}<div class="header-actions">${themeSwitch()}<button class="button secondary top-action" data-action="account-sign-out" aria-label="Sign out">${icon('logout', 16)} <span class="sign-out-label">Sign out</span></button></div></header>
     <section class="hub-intro"><div><p class="eyebrow">YOUR WORKMANAGVI ACCOUNT</p><h1>All your workspaces.</h1><p class="hub-greeting">Signed in as ${escape(name)}. Pick up where you left off.</p></div></section>
     <section class="role-section" aria-labelledby="role-title"><p class="eyebrow">STEP 2 / CHOOSE HOW TO WORK</p><h2 id="role-title">Developer or Mediator?</h2><div class="role-choices">
       <article class="role-choice"><span class="role-symbol">${icon('shield', 23)}</span><h3>Developer</h3><p>Create client tables, manage projects, and share work with mediators.</p><button class="button secondary" data-action="choose-developer">Continue as Developer ${icon('chevronRight', 15)}</button></article>

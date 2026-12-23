@@ -14,8 +14,8 @@ themes:
     accent: "#e8b44d"
     primary: "#e8b44d"
 typography:
-  heading: Barlow Semi Condensed
-  body: DM Sans
+  heading: Inter
+  body: Inter
   labels: system monospace
 rounded:
   card: 4px
@@ -32,7 +32,7 @@ motion:
 
 ## Direction
 
-Use the user's gray and charcoal references as the palette and layout direction. Fine grid lines, defined borders, condensed headings, and compact labels give WorkManaGVi a practical technical character. Orange, violet, and amber mark individual details. The token-based design-system format comes from the user-provided design.md-main.zip.
+Use the user's gray and charcoal references as the palette and layout direction. Fine grid lines, defined borders, open headings, and readable labels give WorkManaGVi a practical technical character. Orange, violet, and amber mark individual details. The token-based design-system format comes from the user-provided design.md-main.zip.
 
 ## Themes
 
@@ -59,3 +59,7 @@ Stack the public hero and feature panels on small screens. Keep the theme switch
 ## Google-first entry
 
 Use one public Sign in / Get started route. The sign-in page contains one Google action and a short three-step explanation. Show Developer and Mediator choices only after a verified Google session. Keep role-specific create and join actions together with saved workspaces. Place older-account recovery inside the authenticated dashboard.
+
+## Readable typography and home navigation
+
+Use self-hosted Inter for the interface and headings, with text sizes increased by 1 px from the previous scale. Keep technical labels in monospace. The complete brand mark and wordmark link to the public homepage on every page, including both workspace roles; this navigation preserves the signed-in session.
