@@ -31,7 +31,7 @@
   });
   const tick = t => {
     const dt = Math.min(50, t - prev) / 1000; prev = t;
-    if (seen && !document.hidden) {
+    if (seen && !document.hidden && !document.documentElement.classList.contains('intro-pending')) {
       if (open < 1) { started = started || t; const k = Math.min(1, (t - started) / 1700); open = 1 - Math.pow(1 - k, 4); if (k === 1) open = 1; }
       if (!held) { speed += ((calm.matches ? 0 : -2.6) - speed) * Math.min(1, dt * 1.8); turn += speed * dt; }
       if (open < 1 || Math.abs(speed) > .01 || held) draw();

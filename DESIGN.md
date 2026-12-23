@@ -39,6 +39,8 @@ Day and Dark are explicit choices on the front page, the sign-in page and in pro
 
 ## Public entry
 
+Play the original 7.4-second logo film once per tab before revealing the homepage. Keep both portrait and landscape versions unchanged. Include Skip and optional Sound, a footer replay action, and a timeout/error fallback. Respect reduced motion by skipping automatic playback. Pause the homepage wall and product-tour animation while the logo film is open.
+
 The front page is `public/index.html` with `home.css`, `home.js` and the files in `public/home`. It does not load the app. It shows the product first: a curved wall of pictures that turns slowly and can be dragged, then a short film, a board to try, three working examples, what a project contains, common questions and how to start. All names and leads on it are examples. The film is drawn live by `home-film.js` from one clock, so there is no video file to load or block. It plays by itself whenever it is on screen. The picture wall and the film have no play or pause buttons. When a person's device asks for less motion, the wall stands still and the film becomes a slow change of still scenes.
 
 ## Workspace
@@ -47,7 +49,7 @@ Keep project navigation stable and the client table prominent. Use readable soli
 
 ## Motion
 
-Use short interaction transitions. The picture wall, the film and the change of theme are the only large movements. Respect reduced-motion preferences throughout.
+Use short interaction transitions. The startup logo intro, picture wall, product film and theme change are the large movements. Respect reduced-motion preferences throughout.
 
 ## Responsive behavior
 

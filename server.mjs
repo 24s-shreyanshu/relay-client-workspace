@@ -12,6 +12,7 @@ const files = new Map([
   ['/home.css', ['home.css', 'text/css; charset=utf-8']],
   ['/home-film.js', ['home-film.js', 'text/javascript; charset=utf-8']],
   ['/home.js', ['home.js', 'text/javascript; charset=utf-8']],
+  ['/startup-intro.js', ['startup-intro.js', 'text/javascript; charset=utf-8']],
   ['/geist.woff2', ['geist.woff2', 'font/woff2']],
   ['/mona-sans.woff2', ['mona-sans.woff2', 'font/woff2']],
   ...['next-step','wall-board-dark','wall-board','wall-home','wall-laptop','wall-leads-close','wall-monitor-blue','wall-monitor','wall-paste','wall-phone-flat','wall-phone','wall-phones'].map(f=>['/home/'+f+'.webp',['home/'+f+'.webp','image/webp']]),

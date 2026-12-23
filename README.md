@@ -36,7 +36,9 @@ Run `npm test`. Tests use isolated SQLite databases and signed test identities a
 
 The front page (`/`) is `public/index.html` with `home.css`, `home.js`, `home-film.js` (the introduction film) and `public/home/`. Every other address opens the app, `public/app.html` with `app.js` and `styles.css`. `vercel.json` and `server.mjs` both hold these routes. Both parts use the same fonts, colours and corners, described in [DESIGN.md](DESIGN.md).
 
-The earlier front page's files are no longer used: `feature-strip.js`, `workflow-showcase.js`, `public/features/`, the `workmanagvi-intro` and `workmanagvi-workflow` media, and the Inter, DM Sans and `heading.woff2` fonts. Their sources in `motion/` and `scripts/` are kept.
+The original 7.4-second WorkManaGVi logo video plays before the homepage on the first visit in a tab, then reveals the new design. `startup-intro.js` selects the portrait or landscape film, offers Skip and Sound controls, and reveals the page if playback fails. Automatic playback is skipped for reduced motion. Replay logo intro in the footer plays it on request. The separate Watch product tour button opens the new on-page demonstration.
+
+The earlier front page's `feature-strip.js`, `workflow-showcase.js`, `public/features/`, `workmanagvi-workflow` media, and the Inter, DM Sans and `heading.woff2` fonts are no longer used. Their sources in `motion/` and `scripts/` are kept.
 
 ## Roles
 

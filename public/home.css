@@ -1,4 +1,21 @@
 /* Front page only. The pages after sign-in use styles.css. */
+/* Keep the homepage behind the original logo film until it finishes. */
+.intro-pending body{overflow:hidden;background:#08090c}
+.intro-pending .top,.intro-pending main,.intro-pending footer,.intro-pending .skip{visibility:hidden;pointer-events:none}
+.startup-intro{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#08090c;color:#f1f2f3;opacity:1;transition:opacity 220ms ease}
+.startup-intro[open]{display:grid;place-items:center}
+.startup-intro::backdrop{background:#08090c}
+.startup-intro.is-closing{opacity:0}
+.startup-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.startup-controls{position:absolute;right:max(26px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));display:flex;gap:10px;z-index:1}
+.startup-controls button{min-height:42px;padding:10px 14px;border:1px solid #ffffff40;border-radius:6px;color:#e3dfd5;background:#161719d9;font-size:13px;line-height:1.3;backdrop-filter:blur(12px)}
+.startup-controls button:hover{border-color:#d9b77c;color:#fff}
+.startup-controls button:focus-visible{outline:2px solid #e8bb72;outline-offset:4px}
+.startup-caption{position:absolute;left:32px;bottom:44px;color:#b9b09d;font:10px ui-monospace,monospace;letter-spacing:.15em}
+.startup-progress{position:absolute;inset:auto 0 0;height:2px;background:#ffffff12}
+.startup-progress i{display:block;height:100%;background:#d9b77c;transform:scaleX(0);transform-origin:left;transition:transform .2s linear}
+@media(max-width:600px){.startup-controls{right:18px;bottom:max(26px,env(safe-area-inset-bottom))}.startup-caption{left:20px;bottom:90px}}
+@media(prefers-reduced-motion:reduce){.startup-intro,.startup-progress i{transition:none}}
 @font-face{font-family:"Mona Sans";src:url(/mona-sans.woff2) format("woff2");font-weight:200 900;font-stretch:75% 125%;font-display:swap}
 @font-face{font-family:"Geist";src:url(/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 

@@ -73,9 +73,9 @@
 
   /* It plays by itself whenever it is on screen. People who ask for less motion get a slow change of still scenes. */
   let clock = 0, last = 0, seen = true, still = 0; const STILLS = [1.75, 4.6, 7.1, 10.4, 13.6, 16];
-  const frame = now => { const dt = Math.min(60, now - last) / 1000; last = now; if (seen && !document.hidden && !calm.matches) { clock = (clock + dt) % END; seek(clock); } requestAnimationFrame(frame); };
+  const frame = now => { const dt = Math.min(60, now - last) / 1000; last = now; if (seen && !document.hidden && !document.documentElement.classList.contains('intro-pending') && !calm.matches) { clock = (clock + dt) % END; seek(clock); } requestAnimationFrame(frame); };
   const showStill = i => { still = i; stage.animate([{ opacity: 0 }, { opacity: 1 }], 600); seek(STILLS[i]); };
-  setInterval(() => { if (calm.matches && seen && !document.hidden) showStill((still + 1) % STILLS.length); }, 3000);
+  setInterval(() => { if (calm.matches && seen && !document.hidden && !document.documentElement.classList.contains('intro-pending')) showStill((still + 1) % STILLS.length); }, 3000);
   new IntersectionObserver(e => { seen = e[0].isIntersecting; }, { rootMargin: '-15% 0px' }).observe(box); new ResizeObserver(() => { fit(); seek(clock); }).observe(box);
   if (document.fonts) document.fonts.ready.then(() => { fit(); seek(clock); }); fit(); seek(calm.matches ? STILLS[0] : 0); requestAnimationFrame(frame);
   const jump = s => { clock = s; if (calm.matches) showStill(Math.max(0, STILLS.findIndex(x => x >= s))); else seek(s); };
