@@ -9,19 +9,19 @@
     },
     {
       "source": "/developer",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/mediator",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/workspaces",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/request",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ],
   "buildCommand": "npm run build"

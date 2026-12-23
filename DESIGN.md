@@ -1,48 +1,45 @@
 ---
-name: WorkManaGVi Structured Workspace
+name: WorkManaGVi
 themes:
   day:
-    canvas: "#eceef0"
-    surface: "#f6f7f8"
-    ink: "#202327"
-    accent: "#6056b8"
-    primary: "#25282d"
+    canvas: "#ffffff"
+    sidebar: "#f6f7f9"
+    ink: "#141519"
+    accent: "#1a56d6"
+    primary: "#1d63ed"
   dark:
-    canvas: "#101112"
-    surface: "#191b1e"
-    ink: "#eeeef0"
-    accent: "#e8b44d"
-    primary: "#e8b44d"
+    canvas: "#141519"
+    sidebar: "#101114"
+    ink: "#f2f3f6"
+    accent: "#8fb1ff"
+    primary: "#1d63ed"
 typography:
-  heading: Inter
-  body: Inter
-  labels: system monospace
+  heading: Mona Sans, wide (font-stretch 125%), weight 440 to 460
+  body: Geist
 rounded:
-  card: 4px
-  control: 3px
+  card: 10px
+  control: 6px
+  tag: 5px
 spacing:
   unit: 8px
   workspace-padding: 32px
-  card-gap: 14px
 motion:
   interaction: 150ms
-  content: 300ms
-  easing: cubic-bezier(.2,.8,.2,1)
+  theme-change: 500ms
+  easing: cubic-bezier(.22,1,.36,1)
 ---
 
 ## Direction
 
-Use the user's gray and charcoal references as the palette and layout direction. Fine grid lines, defined borders, open headings, and readable labels give WorkManaGVi a practical technical character. Orange, violet, and amber mark individual details. The token-based design-system format comes from the user-provided design.md-main.zip.
+White, near-black and grey carry every page. One blue is used for actions and links. Other colours have a meaning: each lead status has its own tag colour, orange asks for help, and red marks late work and errors. The status colours are the same in the table, on the board, on Home and on the front page. Their values are the `--new` to `--lost` tokens in `public/styles.css`.
 
 ## Themes
 
-Expose Day and Dark as explicit choices on the homepage, sign-in pages, and workspace. Follow the device preference until a user chooses. Save that choice in local storage and synchronize it between tabs. Set the theme before styles load to avoid a flash. Both themes use semantic tokens for surfaces, forms, borders, text, status, and actions.
-
-Day pairs cool gray surfaces with dark ink, violet highlights, and orange details. Dark pairs charcoal surfaces with light text and amber actions. The illustrative workstation remains charcoal in both modes. Brand artwork uses amber with a small violet accent.
+Day and Dark are explicit choices on the front page, the sign-in page and in projects. Follow the device preference until a person chooses. `public/theme.js` saves the choice in local storage, keeps open tabs the same, and sets the theme before styles load. The new theme opens in a circle from the button that was pressed, except for people who ask for reduced motion.
 
 ## Public entry
 
-Lead with a concise heading and one entry point. Place a narrow scrolling feature-photo strip directly between the top navigation and the hero, with a high-contrast ink gradient and no visible controls. A four-chapter video demonstrates adding leads, sharing with a team, checking an edit and setting a follow-up. Label it as example data, provide pause and chapter controls, and default to a still poster for reduced motion. Load public presentation content only before sign-in.
+The front page is `public/index.html` with `home.css`, `home.js` and the files in `public/home`. It does not load the app. It shows the product first: a curved wall of pictures that turns slowly and can be dragged, then a short film, a board to try, three working examples, what a project contains, common questions and how to start. All names and leads on it are examples. The film is drawn live by `home-film.js` from one clock, so there is no video file to load or block. It plays by itself whenever it is on screen. The picture wall and the film have no play or pause buttons. When a person's device asks for less motion, the wall stands still and the film becomes a slow change of still scenes.
 
 ## Workspace
 
@@ -50,7 +47,7 @@ Keep project navigation stable and the client table prominent. Use readable soli
 
 ## Motion
 
-Use short content entrances and interaction transitions. A small signal travels along the example handoff connection. The 7.4-second WorkManaGVi film moves from scattered light streams to one continuous W route, then reveals the exact WorkManaGVi wordmark. It uses a charcoal, warm silver and amber palette, restrained optical glow and typography. Landscape and portrait edits are rendered at 60 fps. It plays once per tab, includes optional sound and a skip control, and offers replay from the homepage footer. Respect reduced-motion preferences throughout.
+Use short interaction transitions. The picture wall, the film and the change of theme are the only large movements. Respect reduced-motion preferences throughout.
 
 ## Responsive behavior
 
@@ -62,4 +59,4 @@ Use one public Sign in / Get started route. The sign-in page contains one Google
 
 ## Readable typography and home navigation
 
-Use self-hosted Inter for the interface and headings, with text sizes increased by 1 px from the previous scale. Keep technical labels in monospace. The complete brand mark and wordmark link to the public homepage on every page, including both workspace roles; this navigation preserves the signed-in session.
+Use self-hosted Geist for the interface and Mona Sans for page headings. Write labels in sentence case. The complete brand mark and wordmark link to the public homepage on every page, including both workspace roles; this navigation preserves the signed-in session.

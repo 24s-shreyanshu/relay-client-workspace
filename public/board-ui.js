@@ -1,4 +1,4 @@
-import { finished, statusChoices, statusTone } from '/lead-status.js';
+import { finished, statusChoices, statusColour } from '/lead-status.js';
 import { dueLabel, isLate, today } from '/dates.js';
 
 // Who works on each lead, the next step and the due date. The table and the board share it.
@@ -54,7 +54,7 @@ export async function mountBoard(region, ctx, options = {}) {
     const rows = data.rows.filter(matches), extra = [...new Set(data.rows.map(lead => lead.stage))].filter(status => status && !data.stages.includes(status));
     region.querySelector('#lead-columns').innerHTML = [...data.stages, ...extra].map(status => {
       const list = rows.filter(lead => lead.stage === status), limit = boardState.more[status] || 30;
-      return `<section class="lead-column" data-drop="${e(status)}"><header><h2><i class="tone ${statusTone(status)}"></i>${e(status)}</h2><span>${list.length}</span></header>${list.slice(0, limit).map(card).join('')}${list.length > limit ? `<button type="button" class="button secondary" data-more="${e(status)}">Show more</button>` : ''}${list.length ? '' : '<p class="quiet">No leads</p>'}</section>`;
+      return `<section class="lead-column" data-drop="${e(status)}"><header><h2 class="status-pill ${statusColour(status)}">${e(status)}</h2><span>${list.length}</span></header>${list.slice(0, limit).map(card).join('')}${list.length > limit ? `<button type="button" class="button secondary" data-more="${e(status)}">Show more</button>` : ''}${list.length ? '' : '<p class="quiet">No leads</p>'}</section>`;
     }).join('');
   }
   function paint() {

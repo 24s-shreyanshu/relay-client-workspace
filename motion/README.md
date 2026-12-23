@@ -1,3 +1,5 @@
+> These films belong to the earlier front page and are no longer shown on the site.
+
 # WorkManaGVi — From many directions to one flow
 
 An original 7.4-second identity film, authored as deterministic Canvas motion graphics. The creative direction takes broad cues from cinematic technology launch films: quiet dark space, optical light trails, measured pacing, and a clean brand reveal. No footage, logo, soundtrack, or claim of affiliation from another brand is used.

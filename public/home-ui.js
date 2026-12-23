@@ -1,4 +1,4 @@
-import { finished, leadStatuses, statusTone } from '/lead-status.js';
+import { finished, leadStatuses, statusColour } from '/lead-status.js';
 import { dueLabel, isLate, today } from '/dates.js';
 
 // The first screen: what needs help, what I should do next, and what the team is doing.
@@ -11,7 +11,7 @@ export async function mountHome(region, ctx) {
   const open = tasks.filter(task => task.status !== 'Done');
   const nameOf = id => id === me ? 'You' : (team.people.find(person => person.id === id) || planning.members.find(person => person.id === id))?.name || 'A teammate';
   const taskLink = (task, text = task.title) => `<button type="button" class="link-button" data-open-task="${task.id}">${e(text)}</button>`;
-  const badge = status => `<span class="status-pill ${statusTone(status)}">${e(status)}</span>`;
+  const badge = status => `<span class="status-pill ${statusColour(status)}">${e(status)}</span>`;
 
   const help = open.filter(task => task.help);
   const helpPanel = help.length ? `<section class="help-panel" aria-labelledby="help-title"><h2 id="help-title">${icon('hand', 20)} Needs help</h2><ul>${help.map(task => `<li><div><strong>${e(nameOf(task.help.by))}</strong> ${task.help.by === me ? 'need' : 'needs'} help with ${taskLink(task)}${task.help.message ? `<p>“${e(task.help.message)}”</p>` : ''}</div><button type="button" class="button secondary" data-open-task="${task.id}">${task.help.by === me ? 'Open' : 'Reply'}</button></li>`).join('')}</ul></section>` : '';

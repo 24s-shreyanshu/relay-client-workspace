@@ -1,7 +1,5 @@
-import { featureStrip, mountFeatureStrip } from '/feature-strip.js';
-import { workflowShowcase, mountWorkflowShowcase } from '/workflow-showcase.js';
 import { createWorkflows } from '/workflows.js';
-import { allStatuses, closingStatuses, statusChoices } from '/lead-status.js';
+import { allStatuses, closingStatuses, statusChoices, statusColour } from '/lead-status.js';
 import { dueLabel, isLate, showDate } from '/dates.js';
 import { canTake, canWorkOn, loadLeads, mountBoard, openLead, personName, saveLead } from '/board-ui.js';
 import { mountHome } from '/home-ui.js';
@@ -89,7 +87,7 @@ function escape(value = '') {
 }
 
 function brand() {
-  return '<a class="brand brand-home" href="/" aria-label="WorkManaGVi home"><svg class="brand-mark" width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 18 22 46 32 26 42 46 52 18" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="18" r="2.5" fill="currentColor"/><circle cx="52" cy="18" r="2.5" fill="currentColor"/></svg><span class="brand-wordmark">Work<span class="brand-accent">ManaGVi</span></span></a>';
+  return '<a class="brand brand-home" href="/" aria-label="WorkManaGVi home"><svg class="brand-mark" width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M9 15 21 49 32 25 43 49 55 15" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand-wordmark">WorkManaGVi</span></a>';
 }
 
 function themeSwitch() {
@@ -190,7 +188,7 @@ function sidebar() {
       ${navigation.filter(([key]) => key !== 'settings' || manages()).map(link).join('')}
     </nav>` : ''}
     <nav class="project-nav" aria-label="Projects">
-      ${projectsForSidebar().length > 1 ? `<p class="nav-label">OTHER PROJECTS</p>${projectsForSidebar().filter(item => item.id !== project?.id).map(item => `<button class="project-link" data-project="${item.id}" title="${escape(item.name)}">${icon('folder', 16)} <span>${escape(item.name)}</span></button>`).join('')}` : ''}
+      ${projectsForSidebar().length > 1 ? `<p class="nav-label">Other projects</p>${projectsForSidebar().filter(item => item.id !== project?.id).map(item => `<button class="project-link" data-project="${item.id}" title="${escape(item.name)}">${icon('folder', 16)} <span>${escape(item.name)}</span></button>`).join('')}` : ''}
       <a class="nav-link workspace-home" href="/workspaces">${icon('grid', 17)} <span>All projects</span></a>
       ${isMediator ? '' : `<button class="nav-link" data-action="create">${icon('plus', 17)} <span>New project</span></button>`}
     </nav>
@@ -285,7 +283,7 @@ function renderRows() {
   const visible = matches.slice(start, start + perPage);
   const editing = canEditRows(), manager = manages(), ownStatus = !firstStatusColumn() && leadInfo?.projectId === project.id && project.rows.some(row => info(row.id)?.stage);
   const label = row => escape(row.values[project.columns[0]?.id] || 'lead');
-  const statusCell = row => { const lead = info(row.id); return lead ? `<td><select class="inline-status" data-stage-row="${row.id}" ${canWorkOn(leadInfo, lead) ? '' : 'disabled'} aria-label="Status of ${label(row)}">${statusChoices(lead.stage).map(status => `<option ${status === lead.stage ? 'selected' : ''}>${status}</option>`).join('')}</select></td>` : '<td></td>'; };
+  const statusCell = row => { const lead = info(row.id); return lead ? `<td><select class="inline-status ${statusColour(lead.stage)}" data-stage-row="${row.id}" ${canWorkOn(leadInfo, lead) ? '' : 'disabled'} aria-label="Status of ${label(row)}">${statusChoices(lead.stage).map(status => `<option ${status === lead.stage ? 'selected' : ''}>${status}</option>`).join('')}</select></td>` : '<td></td>'; };
   const heading = (id, name, extra = '') => `<th scope="col" ${extra} aria-sort="${sort?.id === id ? sort.direction > 0 ? 'ascending' : 'descending' : 'none'}"><button type="button" class="sort-button" data-sort="${escape(id)}">${escape(name)}<span aria-hidden="true">${sort?.id === id ? sort.direction > 0 ? '↑' : '↓' : ''}</span></button></th>`;
   const body = visible.map(row => `<tr>
     ${manager ? `<td class="selection"><input type="checkbox" aria-label="Select ${label(row)}" data-row-check="${row.id}" ${selected.has(row.id) ? 'checked' : ''}></td>` : ''}
@@ -331,7 +329,7 @@ function rowCell(row, column, index) {
   if (!value && column.type !== 'status') return '<td class="missing-value">—</td>';
   if (column.type === 'status') {
     const name = row.values[project.columns[0].id] || 'lead';
-    return `<td><select class="inline-status" ${canEditCell(row.id, column.id) && !statusSavePending ? '' : 'disabled'} aria-label="${escape(column.name)} for ${escape(name)}" data-status-row="${row.id}" data-status-column="${column.id}">${value ? '' : '<option value="" selected>Choose</option>'}${statusChoices(value).map(status => `<option value="${status}" ${status === value ? 'selected' : ''}>${status}</option>`).join('')}</select></td>`;
+    return `<td><select class="inline-status ${statusColour(value)}" ${canEditCell(row.id, column.id) && !statusSavePending ? '' : 'disabled'} aria-label="${escape(column.name)} for ${escape(name)}" data-status-row="${row.id}" data-status-column="${column.id}">${value ? '' : '<option value="" selected>Choose</option>'}${statusChoices(value).map(status => `<option value="${status}" ${status === value ? 'selected' : ''}>${status}</option>`).join('')}</select></td>`;
   }
   if (column.type === 'date') {
     return `<td class="date-cell" title="${escape(value)}">${escape(showDate(value))}</td>`;
@@ -630,90 +628,11 @@ function inputPassword(label, autocomplete, minimum = 8) {
     <button class="icon-button toggle-password" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${icon('eye', 19)}</button></div>`;
 }
 
-function renderLanding() {
-  app.innerHTML = `<main class="landing" id="main-content">
-    <header class="landing-nav">
-      ${brand()}
-      <nav aria-label="Main navigation">
-        ${themeSwitch()}
-        <a class="nav-text" href="#how-it-works">How it works</a>
-        <a class="button primary" href="/workspaces">Sign in ${icon('external', 16)}</a>
-      </nav>
-    </header>
-    ${featureStrip()}
-    <section class="landing-hero" aria-labelledby="entry-title">
-      <div class="landing-copy">
-        <p class="eyebrow">A CLEARER WAY TO WORK</p>
-        <h1 id="entry-title">YOUR WORK.<br><span>IN FLOW.</span></h1>
-        <p class="landing-description">See what your team is doing, share your leads and help each other. Simple enough for everyone.</p>
-        <div class="landing-actions">
-          <a href="/workspaces" class="button primary large-button">Get started ${icon('external', 18)}</a>
-          <p class="entry-flow-note">Sign in with Google. Then create a project or join one.</p>
-        </div>
-        <p class="privacy-note">${icon('lock', 14)} Only your team can see your leads and tasks.</p>
-      </div>
-      ${workflowShowcase()}
-    </section>
-    <section class="landing-features" id="how-it-works" aria-label="How WorkManaGVi works">
-      <article><span class="feature-icon">${icon('table', 21)}</span><div><h2>PASTE YOUR LEADS</h2><p>Copy rows from Excel and paste them in. Check them once and your whole team can work on them.</p></div></article>
-      <article><span class="feature-icon">${icon('lock', 21)}</span><div><h2>WORK AS A TEAM</h2><p>Everyone sees the tasks, adds comments and can ask for help. You choose who can view, edit or manage.</p></div></article>
-      <article><span class="feature-icon">${icon('circleCheck', 21)}</span><div><h2>NEVER LOSE A LEAD</h2><p>One status, one person and one next step for each lead, from New to Won.</p></div></article>
-    </section>
-    <footer class="landing-footer"><span>WorkManaGVi. Your work, in flow.</span><button class="intro-replay" type="button" data-action="replay-intro">Watch introduction ${icon('external', 13)}</button><a href="/workspaces">Your projects ${icon('external', 14)}</a></footer>
-  </main>`;
-  mountWorkflowShowcase(document.querySelector('.workflow-showcase'));
-  mountFeatureStrip(document.querySelector('.feature-strip'));
-}
-
 function authStory() {
   return `<section class="auth-story" aria-labelledby="auth-story-title">
-    <span class="eyebrow">A SHARED WAY FORWARD</span>
-    <h2 id="auth-story-title">EVERY DETAIL.<br><span>A SHARED VIEW.</span></h2>
+    <h2 id="auth-story-title"><span>Every detail.</span> <span>A shared view.</span></h2>
     <p>Your tasks and leads in one place, where the whole team can see them.</p>
-    <div class="auth-flow"><span>${icon('folder', 18)} Create a project</span><i></i><span>${icon('users', 18)} Share the details</span><i></i><span>${icon('circleCheck', 18)} Work together</span></div>
-    <div class="auth-assurance">${icon('lock', 17)}<p>One Google account for all your projects.</p></div>
   </section>`;
-}
-
-function playLogoIntro(replay = false) {
-  if (!window.HTMLDialogElement?.prototype.showModal || document.querySelector('.logo-intro[open]')) return;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced && !replay) return;
-  try {
-    if (!replay && sessionStorage.getItem('workmanagvi-intro-v1-seen')) return;
-  } catch {}
-  const intro = document.createElement('dialog');
-  intro.className = 'logo-intro';
-  intro.setAttribute('aria-label', 'WorkManaGVi introduction');
-  intro.innerHTML = `
-    <video preload="auto" muted playsinline poster="/workmanagvi-intro-poster.webp" aria-label="Light streams organize into the WorkManaGVi W symbol, followed by the name and Your work. In flow.">
-      <source src="/workmanagvi-intro-portrait.mp4" type="video/mp4" media="(max-width: 600px)">
-      <source src="/workmanagvi-intro.mp4" type="video/mp4">
-    </video>
-    <div class="intro-controls"><button class="button intro-sound" type="button" aria-pressed="false">Sound off</button><button class="button intro-skip" type="button" autofocus>Skip intro ${icon('chevronRight', 15)}</button></div>
-    <span class="intro-counter" aria-hidden="true">01 / WORK, IN FLOW</span><span class="intro-progress" aria-hidden="true"><i></i></span>
-  `;
-  const video = intro.querySelector('video'),previousFocus=document.activeElement;
-  let dismissed=false,watchdog;
-  const dismiss = () => { if (intro.open && !intro.classList.contains('is-closing')) { intro.classList.add('is-closing');setTimeout(()=>{if(intro.open)intro.close();},220); } };
-  // Network failures must never trap a visitor; the clock starts only when the video plays.
-  const loadingTimeout=setTimeout(dismiss,12000);
-  video.addEventListener('playing',()=>{
-    clearTimeout(loadingTimeout);
-    try { sessionStorage.setItem('workmanagvi-intro-v1-seen','1'); } catch {}
-    intro.classList.add('is-playing');
-    watchdog=setTimeout(dismiss, Math.max(10000,((video.duration||7.4)+3)*1000));
-  },{once:true});
-  video.addEventListener('timeupdate',()=>intro.querySelector('.intro-progress i').style.transform=`scaleX(${video.currentTime/(video.duration||7.4)})`);
-  intro.addEventListener('close',()=>{
-    if(dismissed)return;dismissed=true;clearTimeout(loadingTimeout);clearTimeout(watchdog);video.pause();intro.remove();
-    try {sessionStorage.setItem('workmanagvi-intro-v1-seen','1');}catch{}
-    if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
-  },{once:true});
-  intro.querySelector('.intro-skip').addEventListener('click',dismiss);
-  intro.querySelector('.intro-sound').addEventListener('click',event=>{video.muted=!video.muted;event.currentTarget.textContent=video.muted?'Sound off':'Sound on';event.currentTarget.setAttribute('aria-pressed',String(!video.muted));});
-  video.addEventListener('ended',dismiss,{once:true});video.addEventListener('error',dismiss,{once:true});
-  document.body.append(intro);intro.showModal();video.play().catch(dismiss);
 }
 
 async function loadDeveloperWorkspace() {
@@ -850,7 +769,6 @@ function renderAccountLogin(register = false, message = '') {
   app.innerHTML = `<main class="signin" id="main-content">
     <div class="signin-header">${brand()}<div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
     <div class="auth-layout">${authStory()}<div class="signin-card google-entry-card">
-      <span class="auth-role-label">${icon('shield', 16)} SIGN IN</span>
       <h1>Sign in to WorkManaGVi</h1>
       <p>Use your Google account. You do not need a new password.</p>
       ${message ? `<p class="entry-message" role="status">${escape(message)}</p>` : ''}
@@ -1229,7 +1147,6 @@ function setNavigation(open) {
 }
 
 const actions = {
-  'replay-intro': () => playLogoIntro(true),
   'account-login': () => renderAccountLogin(),
   'recover-workspaces': recoverWorkspaces,
   paste: () => go('leads', { tab: 'add' }),
@@ -1374,8 +1291,7 @@ document.addEventListener('keydown', event => {
 async function boot() {
   if(location.pathname==='/request'){const {mountRequestPage}=await import('/task-ui.js');await mountRequestPage(app);return;}
   if (!isMediator && !isDeveloper && !isAccount) {
-    renderLanding();
-    if (location.pathname === '/') playLogoIntro();
+    location.replace('/'); // The front page is index.html and does not load the app.
     return;
   }
   await loadIdentityOptions();

@@ -32,9 +32,11 @@ Each lead has one status, shared by the table and the board: New, Contacted, In 
 
 Run `npm test`. Tests use isolated SQLite databases and signed test identities against a controlled provider fixture. No production sign-in bypass is included. Real Google consent requires a configured Firebase project and user interaction.
 
-## Branding
+## Branding and pages
 
-The site uses an original WorkManaGVi W route mark, SVG/ICO favicon, and a 7.4-second cinematic startup film at 60 fps, with dedicated landscape and portrait edits. The intro plays once per tab, includes optional sound and a skip control, respects reduced-motion preferences, and can be replayed from the homepage footer. Motion source and rendering notes are in `motion/README.md`.
+The front page (`/`) is `public/index.html` with `home.css`, `home.js`, `home-film.js` (the introduction film) and `public/home/`. Every other address opens the app, `public/app.html` with `app.js` and `styles.css`. `vercel.json` and `server.mjs` both hold these routes. Both parts use the same fonts, colours and corners, described in [DESIGN.md](DESIGN.md).
+
+The earlier front page's files are no longer used: `feature-strip.js`, `workflow-showcase.js`, `public/features/`, the `workmanagvi-intro` and `workmanagvi-workflow` media, and the Inter, DM Sans and `heading.woff2` fonts. Their sources in `motion/` and `scripts/` are kept.
 
 ## Roles
 

@@ -30,7 +30,7 @@ export function createWorkflows(ctx) {
     try {
       const data = await api('account/invitations/' + token);
       const access = data.role ? `You will join as ${data.role === 'admin' ? 'an' : 'a'} ${roleNames[data.role]}. ${roleHelp[data.role]}` : data.initialView === 'all' ? 'You will be able to see every lead.' : 'The owner will choose which leads you can see after you join.';
-      region.innerHTML = `<section class="workflow-panel"><p class="eyebrow">YOU ARE INVITED</p><h2>${e(data.name)}</h2><p>${e(access)}</p>${button('Join this project', 'accept', '', 'primary')}</section>`;
+      region.innerHTML = `<section class="workflow-panel"><p class="eyebrow">You are invited</p><h2>${e(data.name)}</h2><p>${e(access)}</p>${button('Join this project', 'accept', '', 'primary')}</section>`;
       region.querySelector('button').onclick = async event => {
         const pressed = event.currentTarget;
         pressed.disabled = true;
