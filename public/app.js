@@ -146,6 +146,7 @@ const navigation = [
   ['clients', 'table', 'Client table'],
   ['access', 'lock', 'Project access'],
   ['control', 'sliders', 'Control'],
+  ['work', 'grid', 'Tasks'],
   ['reviews', 'review', 'Reviews'],
   ['pipeline', 'grid', 'Lead pipeline'],
   ['today', 'clock', 'My work today'],
@@ -154,8 +155,8 @@ const navigation = [
 ];
 
 function sidebar() {
-  const primaryKeys = isMediator ? ['clients','today','reviews'] : ['overview','clients','today','reviews'];
-  const secondaryKeys = isMediator ? ['pipeline'] : ['pipeline','history','import'];
+  const primaryKeys = isMediator ? ['clients','work','today'] : ['overview','clients','work','today'];
+  const secondaryKeys = isMediator ? ['reviews','pipeline'] : ['reviews','pipeline','history','import'];
   const accessKeys = isMediator ? [] : ['control','access'];
   const navButton = key => { const [,symbol,label] = navigation.find(n=>n[0]===key);return `<button class="nav-link ${section===key?'active':''}" data-section="${key}" ${section===key?'aria-current="page"':''}>${icon(symbol)} <span>${label}</span></button>`; };
   const moreOpen = [...secondaryKeys,...accessKeys].includes(section);
@@ -363,7 +364,7 @@ function renderWorkspace() {
       <p>Set up a private client table and choose who can access it.</p>
       <button class="button primary" data-action="create">${icon('plus', 18)} New project</button>
     </section>`
-    : ['reviews','pipeline','today','history','import'].includes(section) ? workflows.page(section)
+    : ['work','reviews','pipeline','today','history','import'].includes(section) ? workflows.page(section)
     : section === 'control' && !isMediator ? controlPage()
     : section === 'access' ? accessPage()
     : section === 'overview' ? hero() + stats() + table()
@@ -372,7 +373,7 @@ function renderWorkspace() {
     <div class="main-area">${topbar()}<main class="content" id="main-content">${content}</main></div>
   </div>`;
   renderRows();
-  if (['reviews','pipeline','today','history','import'].includes(section)) workflows.mount(section);
+  if (['work','reviews','pipeline','today','history','import'].includes(section)) workflows.mount(section);
   if (section==='access' && project) workflows.access(document.querySelector('#access-workflows'));
   ensureWorkspacePresence();
   if (section === 'control' && !isMediator && project) loadControl(project.id);
@@ -510,7 +511,7 @@ async function toggleMediatorEditing(button) {
 
 function navigateWorkspaceSection(next) {
   section = next;
-  if (isDeveloper && project) history.replaceState(null, '', '/developer?workspace=' + encodeURIComponent(project.id) + '&view=' + encodeURIComponent(next));
+  if ((isDeveloper || isMediator) && project) history.replaceState(null, '', (isMediator?'/mediator':'/developer')+'?workspace=' + encodeURIComponent(project.id) + '&view=' + encodeURIComponent(next));
   renderWorkspace();
 }
 
@@ -1370,6 +1371,7 @@ document.addEventListener('keydown', event => {
 });
 
 async function boot() {
+  if(location.pathname==='/request'){const {mountRequestPage}=await import('/task-ui.js');await mountRequestPage(app);return;}
   if (!isMediator && !isDeveloper && !isAccount) {
     renderLanding();
     if (location.pathname === '/') playLogoIntro();
@@ -1394,8 +1396,8 @@ async function boot() {
       if (!workspaceId && params.get('create') !== '1') { location.replace('/workspaces'); return; }
       await loadDeveloperWorkspace();
     }
-    if (isDeveloper && navigation.some(n=>n[0]===params.get('view'))) section = params.get('view');
-    if (isMediator) section = ['clients','reviews','pipeline','today'].includes(params.get('view')) ? params.get('view') : 'clients';
+    if (navigation.some(n=>n[0]===params.get('view')) && (isDeveloper || ['clients','work','today','reviews','pipeline'].includes(params.get('view')))) section = params.get('view');
+    if (isMediator) section = ['clients','work','reviews','pipeline','today'].includes(params.get('view')) ? params.get('view') : 'clients';
     if (params.get('edit') === 'table') section = 'clients';
     renderWorkspace();
     if (isDeveloper && params.get('edit') === 'table') layoutDialog();

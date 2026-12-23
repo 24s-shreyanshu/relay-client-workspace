@@ -61,3 +61,5 @@ The public homepage also includes a lightweight 12-second workflow video with fo
 A narrow scrolling photo strip sits directly below the public navigation and above the hero. It illustrates five app features with large-type vector previews and synthetic demo data, with Day/Dark assets and a high-contrast ink gradient, without visible controls. The animated workflow tour remains in the hero.
 
 Developers can use **Upload CSV / PDF** from the client table’s **More** menu. Empty workspaces automatically build fields from the file headers, preview the records, and save the new table on confirmation. Existing tables keep their records and use the add-records flow. Selectable-text table PDFs are supported; scanned PDFs need OCR or conversion first.
+
+Optional project planning is available in **Tasks → Start simple**. Owners can enable Planning, Progress reports, Extra details, Simple rules and Work requests under **Tasks → More → Project tools**. See [feature coverage and setup requirements](docs/PROJECT_TOOLS.md) for the supplied Jira feature list, simple labels, implemented behavior and limitations.

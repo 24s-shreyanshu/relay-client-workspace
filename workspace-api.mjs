@@ -3,6 +3,7 @@ import { withDatabase } from './database.mjs';
 import { handleAccountApi, saveCurrentProject } from './accounts.mjs';
 import { handleFeatures, handleInvites, propose, revision, validateRecordAccess } from './workspace-features.mjs';
 import { cleanupSourceFiles } from './workspace-imports.mjs';
+import { handlePlanning } from './workspace-planning.mjs';
 import { identityConfig } from './identity.mjs';
 import { canEditProject, editAccessForAccount, projectForAccount, recordWorkspaceChange, handleWorkspaceControls } from './workspace-controls.mjs';
 
@@ -64,7 +65,7 @@ async function readBody(request, path) {
   let length = 0;
   for await (const chunk of request) {
     length += chunk.length;
-    if (length > (/^\/api\/workspaces\/[a-f0-9-]+\/imports\/(preview|commit)$/.test(path) ? 3_200_000 : 64_000)) fail(413, 'This request is too large.');
+    if (length > (/^\/api\/workspaces\/[a-f0-9-]+\/(?:imports\/(preview|commit)|planning\/files|planning\/tasks\/import)$/.test(path) ? 3_200_000 : 64_000)) fail(413, 'This request is too large.');
     chunks.push(chunk);
   }
   try {
@@ -269,6 +270,7 @@ function compatibleFieldValue(value, type) {
 async function api(db, request, response, path, body) {
   const method = request.method;
 
+  { const planning = await handlePlanning(db,request,path,body,{googleAccount,result});if(planning)return planning; }
   if (path.startsWith('/api/workspaces/')) { const feature = await handleFeatures(db, request, path, body, { googleAccount, fail, result }); if (feature) return feature; }
   if (path.startsWith('/api/account/invitations/')) { const invitation = await handleInvites(db, request, path, body, { googleAccount, fail, result }); if (invitation) return invitation; }
   if (path.startsWith('/api/workspaces/')) return handleWorkspaceControls(db, request, path, body, { googleAccount, readCookie, fail, result });

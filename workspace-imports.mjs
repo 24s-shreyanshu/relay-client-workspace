@@ -54,7 +54,7 @@ function sourceFile(body){
  if(source.mime.includes('spreadsheetml')&&bytes.subarray(0,2).toString()!=='PK')fail(400,'This is not an XLSX file.');
  return {...source,bytes,digest:hash(bytes)};
 }
-async function saveSource(db,request,project,source){
+export async function saveSource(db,request,project,source){
  const existing=await db.get('SELECT * FROM workspace_sources WHERE project_id=? AND digest=?',project.id,source.digest);if(existing)return existing;
  const count=await db.get('SELECT COUNT(*) AS count FROM workspace_sources WHERE project_id=?',project.id);if(Number(count.count)>=30)fail(400,'This workspace has reached its 30 original-file limit.');
  request.savedImportSources ||= new Map();

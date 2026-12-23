@@ -40,4 +40,8 @@ Run `npm ci`, `npm run build`, and `npm test`. Vercel must use `npm run build`; 
 
 ## Workspace navigation
 
-Overview, Client table, My work today, and Reviews are the main developer destinations. More tools contains the lead pipeline, change history, import, and a People & access group for Control and Project access. Deep links open the relevant group automatically. Mediators see only their existing destinations. Workspace-card actions remain in the three-dot menu.
+Overview, Client table, Tasks, and My work today are the main developer destinations. More tools contains reviews, the lead pipeline, change history, import, and a People & access group for Control and Project access. Deep links open the relevant group automatically. Mediators see only their existing destinations. Workspace-card actions remain in the three-dot menu.
+
+## Optional project tasks
+
+Task planning has its own data and permissions, without changing the client table. Owners start with a short task form and can opt into project tools. See [PROJECT_TOOLS.md](PROJECT_TOOLS.md) for the full supplied feature inventory, native implementations, limits, and services that require separate setup.

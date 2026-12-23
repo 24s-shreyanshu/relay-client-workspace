@@ -107,6 +107,10 @@ const schema = `
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     summary TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS project_planning (
+    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+    data TEXT NOT NULL
+  );
   CREATE INDEX IF NOT EXISTS projects_owner ON projects (owner);
   CREATE INDEX IF NOT EXISTS developer_sessions_expires ON developer_sessions (expires);
   CREATE INDEX IF NOT EXISTS mediator_sessions_project ON mediator_sessions (project_id);
