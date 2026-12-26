@@ -3,22 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="WorkManaGVi is a simple place for your team’s tasks and leads. Paste leads from Excel, see each other’s work and ask for help.">
+  <meta name="theme-color" content="#f5f6f4">
+  <meta name="description" content="Sign in to WorkManaGVi to open your team’s leads and tasks.">
   <meta name="application-name" content="WorkManaGVi">
-  <meta property="og:title" content="WorkManaGVi | Work, in flow.">
-  <meta property="og:description" content="Your team’s tasks and leads in one simple place.">
-  <title>WorkManaGVi | Work, in flow.</title>
+  <title>Your projects | WorkManaGVi</title>
   <link rel="icon" type="image/svg+xml" href="/workmanagvi-mark.svg">
   <link rel="alternate icon" href="/favicon.ico">
   <script src="/theme.js"></script>
-  <link rel="preload" href="/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <script>document.documentElement.dataset.page = /^\/(developer|mediator)/.test(location.pathname) ? 'project' : 'account';</script>
+  <link rel="preload" href="/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
-  <div id="app"><p class="loading">Loading…</p></div>
+  <div id="app">
+    <p class="visually-hidden" role="status">Loading</p>
+    <div class="skel-page" aria-hidden="true">
+      <div class="skel-top"><span class="skel" style="width:150px;height:22px"></span><span class="skel" style="width:88px;height:40px"></span></div>
+      <div class="skel-box"><span class="skel" style="width:78%;height:28px"></span><span class="skel" style="width:92%;height:15px"></span><span class="skel" style="height:48px;margin-top:8px"></span></div>
+    </div>
+    <div class="skel-app" aria-hidden="true">
+      <div class="skel-side"><span class="skel" style="width:140px;height:22px;margin-bottom:14px"></span><span class="skel" style="height:18px;width:60%"></span><span class="skel" style="height:18px;width:52%"></span><span class="skel" style="height:18px;width:56%"></span><span class="skel" style="height:18px;width:50%"></span></div>
+      <div class="skel-main"><span class="skel" style="width:190px;height:30px"></span>
+        <div class="skel-rows"><i><span class="skel" style="width:24%;height:14px"></span><span class="skel" style="width:14%;height:14px"></span><span class="skel" style="width:30%;height:14px"></span></i><i><span class="skel" style="width:19%;height:14px"></span><span class="skel" style="width:14%;height:14px"></span><span class="skel" style="width:26%;height:14px"></span></i><i><span class="skel" style="width:22%;height:14px"></span><span class="skel" style="width:14%;height:14px"></span><span class="skel" style="width:33%;height:14px"></span></i><i><span class="skel" style="width:17%;height:14px"></span><span class="skel" style="width:14%;height:14px"></span><span class="skel" style="width:24%;height:14px"></span></i><i><span class="skel" style="width:21%;height:14px"></span><span class="skel" style="width:14%;height:14px"></span><span class="skel" style="width:29%;height:14px"></span></i></div>
+      </div>
+    </div>
+  </div>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>

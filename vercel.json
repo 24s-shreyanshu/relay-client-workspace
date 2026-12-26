@@ -22,6 +22,14 @@
     {
       "source": "/request",
       "destination": "/app.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
     }
   ],
   "buildCommand": "npm run build"

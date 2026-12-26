@@ -11,16 +11,23 @@ const files = new Map([
   ['/workspaces', ['app.html', 'text/html; charset=utf-8']],
   ['/home.css', ['home.css', 'text/css; charset=utf-8']],
   ['/home-film.js', ['home-film.js', 'text/javascript; charset=utf-8']],
+  ['/home-lead.js', ['home-lead.js', 'text/javascript; charset=utf-8']],
+  ['/home-flow.js', ['home-flow.js', 'text/javascript; charset=utf-8']],
   ['/home.js', ['home.js', 'text/javascript; charset=utf-8']],
   ['/startup-intro.js', ['startup-intro.js', 'text/javascript; charset=utf-8']],
-  ['/geist.woff2', ['geist.woff2', 'font/woff2']],
+  ['/workmanagvi-intro-poster.webp', ['workmanagvi-intro-poster.webp', 'image/webp']],
+  ['/site-details.js', ['site-details.js', 'text/javascript; charset=utf-8']],
+  ['/privacy', ['privacy.html', 'text/html; charset=utf-8']],
+  ['/terms', ['terms.html', 'text/html; charset=utf-8']],
+  ['/hanken-grotesk.woff2', ['hanken-grotesk.woff2', 'font/woff2']],
   ['/mona-sans.woff2', ['mona-sans.woff2', 'font/woff2']],
-  ...['next-step','wall-board-dark','wall-board','wall-home','wall-laptop','wall-leads-close','wall-monitor-blue','wall-monitor','wall-paste','wall-phone-flat','wall-phone','wall-phones'].map(f=>['/home/'+f+'.webp',['home/'+f+'.webp','image/webp']]),
+  ...['leads-light','leads-dark','phone-board-light','phone-board-dark','phone-home-light','phone-home-dark'].map(f=>['/home/'+f+'.webp',['home/'+f+'.webp','image/webp']]),
+  ['/share.jpg', ['share.jpg', 'image/jpeg']],
   ['/identity.js', ['identity.js', 'text/javascript; charset=utf-8']],
   ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
   ['/inter-latin.woff2', ['inter-latin.woff2', 'font/woff2']],
   ['/heading.woff2', ['heading.woff2', 'font/woff2']],
-  ...['task-ui.js','home-ui.js','board-ui.js','team-ui.js','settings-ui.js','paste-ui.js','paste-parser.js','lead-status.js','dates.js','import-fields.js','feature-strip.js','workflow-showcase.js','workflows.js','import-ui.js','vendor/import-parser.js','vendor/pdf.worker.min.mjs'].map(f=>['/'+f,[f,'text/javascript; charset=utf-8']]),
+  ...['task-ui.js','home-ui.js','board-ui.js','team-ui.js','settings-ui.js','paste-ui.js','paste-parser.js','lead-status.js','won.js','dates.js','import-fields.js','feature-strip.js','workflow-showcase.js','workflows.js','import-ui.js','vendor/import-parser.js','vendor/pdf.worker.min.mjs'].map(f=>['/'+f,[f,'text/javascript; charset=utf-8']]),
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/dm-sans.woff2', ['dm-sans.woff2', 'font/woff2']],
@@ -30,7 +37,6 @@ const files = new Map([
   ...['clients','control','reviews','followups','imports'].flatMap(id=>['day','dark'].map(theme=>['/features/'+id+'-'+theme+'.webp',['features/'+id+'-'+theme+'.webp','image/webp']])),
   ...['clients','control','reviews','followups','imports'].flatMap(id=>['day','dark'].map(theme=>['/features/'+id+'-'+theme+'.svg',['features/'+id+'-'+theme+'.svg','image/svg+xml']])),
   ['/workmanagvi-workflow-poster.webp',['workmanagvi-workflow-poster.webp','image/webp']],
-  ['/workmanagvi-intro-poster.webp',['workmanagvi-intro-poster.webp','image/webp']],
 ]);
 
 function serveVideo(request, response, content) {
@@ -63,8 +69,8 @@ createServer((request, response) => {
   if (pathname.startsWith('/api/')) return handleApi(request, response);
   const file = files.get(pathname);
   if (!file || !['GET', 'HEAD'].includes(request.method)) {
-    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    return response.end('Page not found.');
+    response.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+    return response.end(request.method === 'HEAD' ? undefined : readFileSync(join(import.meta.dirname, 'public', '404.html')));
   }
   const content = readFileSync(join(import.meta.dirname, 'public', file[0]));
   if (file[1] === 'video/mp4') return serveVideo(request, response, content);

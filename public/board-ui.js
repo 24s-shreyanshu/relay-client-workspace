@@ -1,5 +1,6 @@
 import { finished, statusChoices, statusColour } from '/lead-status.js';
 import { dueLabel, isLate, today } from '/dates.js';
+import { celebrate } from '/won.js';
 
 // Who works on each lead, the next step and the due date. The table and the board share it.
 export async function loadLeads(ctx) {
@@ -15,6 +16,8 @@ export async function saveLead(ctx, lead, changes) {
   const saved = await ctx.api(`workspaces/${ctx.project().id}/pipeline/${rowId}`, 'PUT', { version, rowVersion, stage, assignee, due, nextAction, complete, ...changes });
   await ctx.reload();
   ctx.notify(saved.state === 'pending' ? 'Sent to the owner for approval.' : 'Saved.');
+  // Let a saving dialog close before attaching the celebration.
+  if (saved.state !== 'pending' && changes.stage === 'Won' && stage !== 'Won') requestAnimationFrame(() => celebrate(lead.label));
 }
 
 export function openLead(ctx, data, lead, done, preset = {}) {

@@ -32,13 +32,15 @@ Each lead has one status, shared by the table and the board: New, Contacted, In 
 
 Run `npm test`. Tests use isolated SQLite databases and signed test identities against a controlled provider fixture. No production sign-in bypass is included. Real Google consent requires a configured Firebase project and user interaction.
 
-## Branding and pages
+## Branding
 
-The front page (`/`) is `public/index.html` with `home.css`, `home.js`, `home-film.js` (the introduction film) and `public/home/`. Every other address opens the app, `public/app.html` with `app.js` and `styles.css`. `vercel.json` and `server.mjs` both hold these routes. Both parts use the same fonts, colours and corners, described in [DESIGN.md](DESIGN.md).
+The site uses an original WorkManaGVi W mark as its SVG and ICO icon. The original 7.4-second logo film plays once per tab before the new homepage. It has portrait and landscape versions, Skip and Sound controls, a footer replay action, and playback-error/timeout fallbacks. Reduced motion skips automatic playback. Its source is in `motion/`.
 
-The original 7.4-second WorkManaGVi logo video plays before the homepage on the first visit in a tab, then reveals the new design. `startup-intro.js` selects the portrait or landscape film, offers Skip and Sound controls, and reveals the page if playback fails. Automatic playback is skipped for reduced motion. Replay logo intro in the footer plays it on request. The separate Watch product tour button opens the new on-page demonstration.
+## Before you publish
 
-The earlier front page's `feature-strip.js`, `workflow-showcase.js`, `public/features/`, `workmanagvi-workflow` media, and the Inter, DM Sans and `heading.woff2` fonts are no longer used. Their sources in `motion/` and `scripts/` are kept.
+- Fill in `public/site-details.js`: who makes the site, an email address and the price. Anything left empty stays hidden.
+- Read `public/privacy.html` and `public/terms.html` and change anything that is not true for you.
+- If the site moves to its own domain, change the address in the `og:url` and `og:image` lines of `index.html`, `privacy.html`, `terms.html` and `404.html`, and add the domain in Firebase as described in [Firebase setup](docs/FIREBASE_SETUP.md).
 
 ## Roles
 
@@ -67,3 +69,7 @@ The owner chooses which role new people get, and can change a role on the Team p
 - [Firebase setup](docs/FIREBASE_SETUP.md)
 
 Run `npm run build` before serving to generate the browser import parser and PDF worker; Vercel runs this build automatically. The existing database backend stores presence as well as project data. For many people at once, configure pooled PostgreSQL rather than the small-workspace Blob snapshot backend.
+
+## New-site integration check
+
+See [feature coverage and verification](docs/INTEGRATION_CHECK.md) for retained features, the restored startup film, tested imports, and capabilities that still require outside services.

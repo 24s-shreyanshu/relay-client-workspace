@@ -3,98 +3,112 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ffffff">
-<meta name="description" content="WorkManaGVi is a simple place for your team’s tasks and leads. Paste leads from Excel, see each other’s work and ask for help.">
+<meta name="theme-color" content="#f5f6f4">
+<title>WorkManaGVi | Turn an Excel lead list into a shared board</title>
+<meta name="description" content="For small teams that keep their leads in Excel or Google Sheets. Paste the rows in, and everyone sees who is working on each lead and what to do next.">
 <meta name="application-name" content="WorkManaGVi">
-<meta property="og:title" content="WorkManaGVi | Work, in flow.">
-<meta property="og:description" content="Your team’s tasks and leads in one simple place.">
-<title>WorkManaGVi | Work, in flow.</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="WorkManaGVi | Turn an Excel lead list into a shared board">
+<meta property="og:description" content="For small teams that keep their leads in Excel or Google Sheets. Paste the rows in, and everyone sees who is working on each lead and what to do next.">
+<!-- Sharing apps need a full address. Change these if the site moves to its own domain. -->
+<meta property="og:url" content="https://relay-client-workspace.vercel.app/">
+<meta property="og:image" content="https://relay-client-workspace.vercel.app/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Leads page in WorkManaGVi">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="/workmanagvi-mark.svg">
 <link rel="alternate icon" href="/favicon.ico">
 <script src="/theme.js"></script>
 <script src="/startup-intro.js"></script>
 <link rel="preload" href="/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/home.css">
+<script src="/site-details.js" defer></script>
 <script src="/home.js" defer></script>
 <script src="/home-film.js" defer></script>
+<script src="/home-flow.js" defer></script>
+<script src="/home-lead.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main-content">Skip to content</a>
-  <header class="top" id="top">
-    <a class="logo" href="/" aria-label="WorkManaGVi home"><svg viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true"><path d="M9 15 21 49 32 25 43 49 55 15" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>WorkManaGVi</span></a>
-    <a class="link nav" href="#how">How it works</a><a class="link nav" href="#try">Try the board</a><a class="link nav" href="#questions">Questions</a>
-    <div class="theme" role="group" aria-label="Theme"><button type="button" data-theme-choice="day">Day</button><button type="button" data-theme-choice="dark">Dark</button></div>
-    <a class="link" href="/workspaces">Sign in</a><a class="btn main" href="/workspaces">Get started</a>
-  </header>
+<header class="top over" id="top"><div class="in">
+  <a class="logo" href="/" aria-label="WorkManaGVi home"><svg viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true"><path d="M9 15 21 49 32 25 43 49 55 15" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>WorkManaGVi</span></a>
+  <nav id="nav" aria-label="Main"><a class="link" href="#how">How it works</a><a class="link" href="#try">Try the board</a><a class="link" href="#questions">Questions</a></nav>
+  <a class="btn" href="/workspaces">Sign in</a>
+  <button type="button" class="menu" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
+</div></header>
 <main id="main-content">
-<div class="hero" id="hero">
-  <div class="wall" id="wall"><div class="ring" id="ring" role="img" aria-label="WorkManaGVi on a monitor, a laptop and phones, showing leads, statuses and next steps"></div></div>
-  <div class="words">
-    <h1><span>Your work.</span> <span>In flow.</span></h1>
-    <div class="row">
-      <p>See what your team is doing, share your leads and help each other. Simple enough for everyone.</p>
-      <div class="acts"><a class="btn main" href="/workspaces">Get started</a><button type="button" class="btn alt" id="watch">Watch product tour</button></div>
-    </div>
+<section class="hero"><div class="in">
+  <div class="words"><h1>Your next customer is a row in Excel</h1>
+  <p class="sub">WorkManaGVi turns that list into a board your whole team works on. Type a customer’s name and follow them down this page until you win them.</p>
+  <form class="cell" id="lead-form" autocomplete="off"><label for="lead-name">A customer’s name</label><div class="cell-bar"><span aria-hidden="true">A5</span><input id="lead-name" name="lead" type="text" maxlength="26" placeholder="Northstar Studio" spellcheck="false" autocomplete="off"><button type="submit" class="btn main">Follow them</button></div></form>
+  <div class="acts"><a class="btn big" href="/workspaces">Start a project</a><span>Sign in with Google. Nothing to install.</span></div></div>
+  <div class="scene" id="scene" aria-hidden="true"><div class="plane" id="plane"><div class="letters"><span></span><span>A</span><span>B</span><span>C</span></div><div class="dock-hero" data-dock="hero"></div></div></div>
+  <div class="flow-marks" id="flow-marks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+  <button type="button" class="flow-play" id="flow-play" aria-label="Pause the moving parts"><svg class="pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><svg class="play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+  <div class="shot" role="img" aria-label="The Leads page of a project, with each business, who works on it, the next step, the contact and the status"></div>
+</div></section>
+
+<div class="trail" aria-hidden="true"><div class="trail-run"><div class="trail-set"><span>Excel rows</span><i data-n="1"><b></b><b></b><b></b><b></b></i><span>Google Sheets</span><i data-n="2"><b></b><b></b><b></b><b></b></i><span>New leads</span><i data-n="3"><b></b><b></b><b></b><b></b></i><span>Who works on it</span><i data-n="4"><b></b><b></b><b></b><b></b></i><span>Call back</span><i data-n="1"><b></b><b></b><b></b><b></b></i><span>Contacted</span><i data-n="2"><b></b><b></b><b></b><b></b></i><span>Next step</span><i data-n="3"><b></b><b></b><b></b><b></b></i><span>Follow-ups</span><i data-n="4"><b></b><b></b><b></b><b></b></i><span>In progress</span><i data-n="1"><b></b><b></b><b></b><b></b></i><span>Due today</span><i data-n="2"><b></b><b></b><b></b><b></b></i><span>Proposal sent</span><i data-n="3"><b></b><b></b><b></b><b></b></i><span>Team tasks</span><i data-n="4"><b></b><b></b><b></b><b></b></i><span>Comments</span><i data-n="1"><b></b><b></b><b></b><b></b></i><span>One board</span><i data-n="2"><b></b><b></b><b></b><b></b></i><span>Won</span><i data-n="3"><b></b><b></b><b></b><b></b></i></div><div class="trail-set"><span>Excel rows</span><i data-n="1"><b></b><b></b><b></b><b></b></i><span>Google Sheets</span><i data-n="2"><b></b><b></b><b></b><b></b></i><span>New leads</span><i data-n="3"><b></b><b></b><b></b><b></b></i><span>Who works on it</span><i data-n="4"><b></b><b></b><b></b><b></b></i><span>Call back</span><i data-n="1"><b></b><b></b><b></b><b></b></i><span>Contacted</span><i data-n="2"><b></b><b></b><b></b><b></b></i><span>Next step</span><i data-n="3"><b></b><b></b><b></b><b></b></i><span>Follow-ups</span><i data-n="4"><b></b><b></b><b></b><b></b></i><span>In progress</span><i data-n="1"><b></b><b></b><b></b><b></b></i><span>Due today</span><i data-n="2"><b></b><b></b><b></b><b></b></i><span>Proposal sent</span><i data-n="3"><b></b><b></b><b></b><b></b></i><span>Team tasks</span><i data-n="4"><b></b><b></b><b></b><b></b></i><span>Comments</span><i data-n="1"><b></b><b></b><b></b><b></b></i><span>One board</span><i data-n="2"><b></b><b></b><b></b><b></b></i><span>Won</span><i data-n="3"><b></b><b></b><b></b><b></b></i></div></div></div>
+
+<section class="how" id="how" aria-labelledby="how-title"><div class="in">
+  <div class="with-dock"><h2 id="how-title">Follow one list from Excel to Won</h2><div class="dock" data-dock="how" aria-hidden="true"></div></div>
+  <ol class="steps" id="steps">
+    <li><button type="button"><b>Paste your rows</b><span>Copy them from Excel or Google Sheets. Repeated rows are left out.</span></button></li>
+    <li><button type="button"><b>Choose a person</b><span>Everyone can see who is working on what.</span></button></li>
+    <li><button type="button"><b>Change the status</b><span>New, Contacted, In progress, Proposal sent, then Won.</span></button></li>
+    <li><button type="button"><b>See it on one board</b><span>The whole team looks at the same leads.</span></button></li>
+  </ol>
+  <div class="film" id="film" role="img" aria-label="Eight rows leave a spreadsheet, become cards, get a person each and move across the board. Northstar Studio ends in Won."></div>
+  <div class="film-bar"><button type="button" class="btn" id="film-play">Play</button></div>
+</div></section>
+
+<section class="try" id="try" aria-labelledby="try-title"><div class="in">
+  <div class="with-dock"><div><h2 id="try-title">Try it with your own rows</h2>
+  <p class="sub">Paste a few rows from Excel, or use the sample. Then drag a card, or press its arrow, to move it on. Nothing you type here leaves this page.</p></div><div class="dock" data-dock="try" aria-hidden="true"></div></div>
+  <div class="paste" id="paste">
+    <div class="bar"><h3 id="pasteTitle">Paste rows from Excel</h3><p id="pasteNote" role="status"></p><div class="end"><button type="button" class="btn" id="pasteAgain" hidden>Start again</button><button type="button" class="btn main" id="pasteGo">Use sample rows</button></div></div>
+    <div class="sheet"><div class="cols" aria-hidden="true"><span>Business</span><span>Contact</span><span>Next step</span></div>
+      <div class="cells" id="cells"><textarea id="pasteBox" aria-labelledby="pasteTitle" spellcheck="false" autocomplete="off" placeholder="Paste here"></textarea></div><ul class="rows" id="rows" hidden></ul></div>
   </div>
-</div>
-
-<section class="sec" id="how" aria-labelledby="how-title"><div class="in">
-  <div class="lead-in"><h2 id="how-title">From a spreadsheet to Won.</h2><p>Watch one lead go through a project, from a row in Excel to a deal you have won.</p></div>
-</div>
-  <div class="film" id="film" role="img" aria-label="A lead lifts off a spreadsheet, gets a person, moves through New, Contacted, In progress and Proposal sent to Won, and lands on the team’s board"></div>
-  <div class="in"><ol class="chap" id="chap">
-    <li><button type="button" data-at="0"><b>Paste your rows</b><span>Copy them from Excel or Google Sheets.</span></button></li>
-    <li><button type="button" data-at="2.9"><b>Choose a person</b><span>Everyone can see who works on what.</span></button></li>
-    <li><button type="button" data-at="5.1"><b>Move it along</b><span>Change the status until the lead is Won.</span></button></li>
-    <li><button type="button" data-at="11.3"><b>See it on one board</b><span>Your whole team sees the same leads.</span></button></li>
-  </ol></div>
-</section>
-
-<section class="band" id="try" aria-labelledby="try-title"><div class="in">
-  <div class="lead-in"><h2 id="try-title">Move a lead. Everyone sees it.</h2><p>Drag a card, or press its arrow, to move it on. In your project, your whole team sees the change.</p></div>
-  <div class="win"><div class="bar"><b>Board</b><p id="boardSay" role="status">Sample leads. Changes stay on this page.</p><button type="button" id="boardUndo" hidden>Undo</button></div><div class="board" id="board"></div></div>
+  <div class="bar board-bar"><h3>Board</h3><p id="boardSay" role="status">These are sample leads.</p><div class="end"><button type="button" class="btn" id="boardUndo" hidden>Undo</button></div></div>
+  <div class="board" id="board"></div>
 </div></section>
 
-<section class="sec" aria-label="What you can do"><div class="in">
-  <article class="feat" style="border-top:0;padding-top:0"><div class="t"><h2 class="h3">Bring your leads in</h2><p>Copy rows from Excel and paste them in. Check them once and your whole team can work on them. A CSV, Excel or PDF file works too.</p></div>
-    <div class="mat"><div class="pane" id="paste"><h3 class="h4" id="pasteTitle">Paste rows from Excel</h3><p class="s" id="pasteNote" role="status">Try it here. What you paste stays on this page.</p>
-      <div class="sheet" id="sheet"><textarea id="pasteBox" aria-labelledby="pasteTitle" spellcheck="false" autocomplete="off" placeholder="Paste your rows here"></textarea></div><ul class="rows" id="rows" hidden></ul>
-      <div class="f"><button type="button" class="b2 p" id="pasteGo">Use sample rows</button><button type="button" class="b2" id="pasteAgain" hidden>Paste again</button></div></div></div></article>
-
-  <article class="feat"><div class="t"><h2 class="h3">Choose who can do what</h2><p>Give each person a role. The owner can also pick exactly which leads and columns someone may change.</p></div>
-    <div class="mat bl"><div class="pane"><h3 class="h4">Team</h3><div class="team" id="team">
-      <label><span class="av r" aria-hidden="true">R</span><b>Ravi</b><select aria-label="Role for Ravi" data-who="Ravi"><option>Admin</option><option selected>Member</option><option>Viewer</option></select></label>
-      <label><span class="av m" aria-hidden="true">M</span><b>Meera</b><select aria-label="Role for Meera" data-who="Meera"><option>Admin</option><option>Member</option><option selected>Viewer</option></select></label>
-      <label><span class="av a" aria-hidden="true">A</span><b>Asha</b><select aria-label="Role for Asha" data-who="Asha"><option selected>Admin</option><option>Member</option><option>Viewer</option></select></label></div>
-      <p class="can s" id="can" role="status"></p></div></div></article>
-
-  <article class="feat"><div class="t"><h2 class="h3">See every change</h2><p>You can see who changed what, and undo it. When someone needs permission, they can ask the owner to approve the change.</p></div>
-    <div class="mat dk"><div class="pane"><h3 class="h4">Changes</h3><ul class="log" id="log">
-      <li><span class="av r" aria-hidden="true">R</span><p><b>Ravi</b> asks to move Oak &amp; Iron to Won</p><span class="two"><button type="button" class="b2 p" data-ok>Approve</button></span></li>
-      <li><span class="av m" aria-hidden="true">M</span><p><b>Meera</b> moved Kite Bakery to In progress</p><button type="button" class="b2" data-undo>Undo</button></li>
-      <li><span class="av a" aria-hidden="true">A</span><p><b>Asha</b> moved Harbor &amp; Co. to Lost</p><button type="button" class="b2" data-undo>Undo</button></li></ul></div></div></article>
+<section class="control" aria-labelledby="control-title"><div class="in">
+  <div class="with-dock"><h2 id="control-title">Decide who can change what</h2><div class="dock" data-dock="control" aria-hidden="true"></div></div>
+  <div class="halves">
+    <div><h3>Give each person a role</h3><p class="sub">The owner can also choose exactly which leads and columns someone may change.</p>
+      <ul class="plain" id="team">
+        <li><span class="av" aria-hidden="true">R</span><b>Ravi</b><select class="pick" aria-label="Role for Ravi" data-who="Ravi"><option>Admin</option><option selected>Member</option><option>Viewer</option></select></li>
+        <li><span class="av" aria-hidden="true">M</span><b>Meera</b><select class="pick" aria-label="Role for Meera" data-who="Meera"><option>Admin</option><option>Member</option><option selected>Viewer</option></select></li>
+        <li><span class="av" aria-hidden="true">A</span><b>Asha</b><select class="pick" aria-label="Role for Asha" data-who="Asha"><option selected>Admin</option><option>Member</option><option>Viewer</option></select></li>
+      </ul><p class="say" id="can" role="status"></p></div>
+    <div><h3>Approve and undo changes</h3><p class="sub">Every change shows who made it. These three belong to the board above, so pressing a button moves the card there.</p>
+      <ul class="plain log" id="log">
+        <li><span class="av" aria-hidden="true">R</span><p><b>Ravi</b> asks to move Oak &amp; Iron to Won</p><button type="button" class="btn main" data-ok="Oak &amp; Iron" data-to="4">Approve</button></li>
+        <li><span class="av" aria-hidden="true">M</span><p><b>Meera</b> moved Kite Bakery to In progress</p><button type="button" class="btn" data-undo="Kite Bakery" data-from="1" data-to="2">Undo</button></li>
+        <li><span class="av" aria-hidden="true">A</span><p><b>Asha</b> moved Maple Lane Foods to Contacted</p><button type="button" class="btn" data-undo="Maple Lane Foods" data-from="0" data-to="1">Undo</button></li>
+      </ul><p class="say" id="logSay" role="status"></p></div>
+  </div>
 </div></section>
 
-<section class="photo" aria-labelledby="photo-title"><div class="pic" role="img" aria-label="A phone showing the lead Northstar Studio, with its status, person, next step and due date"></div><div class="in"><h2 id="photo-title"><span>One person.</span><span>One status.</span><span>One next step.</span></h2><p>Give every lead all three, and your team always knows what to do next.</p></div></section>
-
-<section class="sec" aria-labelledby="parts-title"><div class="in">
-  <div class="lead-in half"><h2 id="parts-title">Everything in one project.</h2><p>Open a project and your leads, tasks and team are all in the same place.</p></div>
-  <dl class="parts">
-    <div><dt><h3>Home</h3></dt><dd>Your own work first, then what the team is doing today.</dd></div>
-    <div><dt><h3>Leads</h3></dt><dd>One table for every lead, with its person, status, next step and due date.</dd></div>
-    <div><dt><h3>Board</h3></dt><dd>The same leads as cards, sorted by status from New to Won.</dd></div>
-    <div><dt><h3>Tasks</h3></dt><dd>Add what needs doing and choose who does it. Everyone sees the progress, can comment and can ask for help.</dd></div>
-    <div><dt><h3>Team</h3></dt><dd>Send everyone the same link, or invite one person by their Google email.</dd></div>
-  </dl>
+<section class="phone" aria-labelledby="phone-title"><div class="in">
+  <div class="phones"><div role="img" aria-label="The Home page of a project on a phone, with a list of your own leads and tasks"><i class="dock-phone" data-dock="phone"></i></div><div role="img" aria-label="The board on a phone, with leads under New"></div></div>
+  <div class="t"><h2 id="phone-title">Check your leads from your phone</h2>
+    <p class="sub">Open your project in the phone’s browser. Home shows your own work first, then what the rest of the team is doing.</p>
+    <p class="sub">Tasks live in the same project, so you can ask someone to print a sample or measure a room, and see when it is done.</p></div>
 </div></section>
 
-<section class="sec" id="questions" aria-labelledby="ask-title" style="padding-top:0"><div class="in ask"><h2 id="ask-title">Common questions</h2><div><details><summary>Who can see our leads?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p>Only your team can see your leads and tasks.</p></details><details><summary>Do I have to use Excel?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p>No. You can also copy rows from Google Sheets, or add a CSV, Excel or PDF file.</p></details><details><summary>What happens to repeated leads?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p>When you paste rows, repeated leads are left out. You can turn this off if you want to keep them.</p></details><details><summary>How do people join my project?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p>Send everyone the same link. They sign in with Google and type the project password. You can also invite one person, and that link only works with the Google email you typed.</p></details><details><summary>Can someone look without changing anything?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p>Yes. A viewer can look at leads and tasks, and comment.</p></details><details><summary>Can I undo a mistake?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p>Yes. You can see who changed what, and undo it. If someone changed the lead again after that, nothing is overwritten.</p></details></div></div></section>
+<section class="ask" id="questions" aria-labelledby="ask-title"><div class="in"><div class="ask-side"><h2 id="ask-title">Questions</h2><div class="dock" data-dock="ask" aria-hidden="true"></div></div><div><details><summary>Who can see our leads?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Only the people in your project. You choose whether each person can look, edit or manage.</p></details><details data-site-price-row hidden><summary>How much does it cost?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p><span data-site-price></span></p></details><details><summary>Do I have to use Excel?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>No. You can also copy rows from Google Sheets, or add a CSV, Excel or PDF file.</p></details><details><summary>What happens to repeated leads?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>When you paste rows, repeated leads are left out. You can turn this off if you want to keep them.</p></details><details><summary>How do people join my project?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Send everyone the same link. They sign in with their Google account, then type the project password that you chose. You can also invite one person by email, and that link only works with the Google email you typed.</p></details><details><summary>Can someone look without changing anything?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Yes. A viewer can look at leads and tasks, and comment.</p></details><details><summary>Can I undo a mistake?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Yes. You can see who changed what, and undo it. If someone changed the lead again after that, nothing is overwritten.</p></details><details><summary>Where is our data kept?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>In private storage that is not open to the web. Google handles the sign-in and does not get your leads. The <a href="/privacy">Privacy page</a> lists everything that is saved.</p></details><details><summary>Can we take our data out?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>Tasks can be saved as a CSV file. The files you added leads from stay under Settings, where the owner and admins can download them again.</p></details><details><summary>How do we delete a project?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></summary><p>The owner can delete it from the list of projects. Its leads, tasks and history go with it, and this cannot be undone.</p></details></div></div></section>
 
-<section class="sec go-band" aria-labelledby="go-title"><div class="in"><h2 id="go-title">Start with the leads you already have.</h2>
-  <ol><li><span>1</span>Sign in with Google</li><li><span>2</span>Create a project or join one</li><li><span>3</span>Paste your leads and add tasks</li></ol>
-  <div class="end"><a class="btn" href="/workspaces">Get started</a><p>Only your team can see your leads and tasks.</p></div></div></section>
+<section class="start" aria-labelledby="start-title"><div class="in"><div class="t"><h2 id="start-title">You won <span data-lead-name>Northstar Studio</span></h2><p class="sub">It took one scroll here. With your real list it takes longer, but every customer has a person, a status and a next step the whole way.</p><a class="btn main big" href="/workspaces">Start a project</a></div><div class="dock dock-start" data-dock="start" aria-hidden="true"></div></div></section>
 </main>
-<footer><div class="in"><a class="logo" href="/" aria-label="WorkManaGVi home"><svg viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true"><path d="M9 15 21 49 32 25 43 49 55 15" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>WorkManaGVi</span></a><p>Your work, in flow.</p><nav aria-label="Footer"><a class="link" href="#how">How it works</a><a class="link" href="#try">Try the board</a><a class="link" href="#questions">Questions</a><a class="link" href="/workspaces">Your projects</a><button type="button" class="link" data-replay-logo>Replay logo intro</button></nav></div></footer>
-
+<footer class="end-bar"><div class="in">
+  <a class="logo" href="/" aria-label="WorkManaGVi home"><svg viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true"><path d="M9 15 21 49 32 25 43 49 55 15" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>WorkManaGVi</span></a>
+  <nav aria-label="Footer"><a class="link" href="#questions">Questions</a><a class="link" href="/privacy">Privacy</a><a class="link" href="/terms">Terms</a><button type="button" class="link" data-replay-logo>Replay logo intro</button><a class="link" data-site-email hidden>Contact</a></nav>
+  <span class="by" data-site-by hidden></span>
+  <div class="theme" role="group" aria-label="Theme"><button type="button" data-theme-choice="day">Light</button><button type="button" data-theme-choice="dark">Dark</button></div>
+</div></footer>
 </body>
 </html>

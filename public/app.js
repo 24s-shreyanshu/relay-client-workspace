@@ -1,5 +1,6 @@
 import { createWorkflows } from '/workflows.js';
 import { allStatuses, closingStatuses, statusChoices, statusColour } from '/lead-status.js';
+import { celebrate } from '/won.js';
 import { dueLabel, isLate, showDate } from '/dates.js';
 import { canTake, canWorkOn, loadLeads, mountBoard, openLead, personName, saveLead } from '/board-ui.js';
 import { mountHome } from '/home-ui.js';
@@ -90,10 +91,16 @@ function brand() {
   return '<a class="brand brand-home" href="/" aria-label="WorkManaGVi home"><svg class="brand-mark" width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M9 15 21 49 32 25 43 49 55 15" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand-wordmark">WorkManaGVi</span></a>';
 }
 
+// The outline of a table, shown until its content arrives.
+function outline() {
+  const row = '<i><span class="skel" style="width:22%;height:14px"></span><span class="skel" style="width:14%;height:14px"></span><span class="skel" style="width:30%;height:14px"></span></i>';
+  return `<div class="skel-rows" aria-hidden="true">${row.repeat(6)}</div><p class="visually-hidden" role="status">Loading</p>`;
+}
+
 function themeSwitch() {
   const active = document.documentElement.dataset.theme || 'day';
   return `<div class="theme-switch" role="group" aria-label="Color theme">
-    <button type="button" data-theme-choice="day" aria-pressed="${active === 'day'}">${icon('sun', 13)} Day</button>
+    <button type="button" data-theme-choice="day" aria-pressed="${active === 'day'}">${icon('sun', 13)} Light</button>
     <button type="button" data-theme-choice="dark" aria-pressed="${active === 'dark'}">${icon('moon', 13)} Dark</button>
   </div>`;
 }
@@ -389,7 +396,7 @@ async function mountPage(options = {}) {
 function renderWorkspace(options = {}) {
   if (project) openView(section, tab);
   app.innerHTML = `<div class="shell">${sidebar()}<button class="nav-scrim" data-action="close-nav" aria-label="Close menu" hidden></button>
-    <div class="main-area">${topbar()}<main class="content" id="main-content">${project ? pages[section].top() + '<div id="page-region" class="page-region"><p class="loading">Loading…</p></div>' : emptyProject()}</main></div>
+    <div class="main-area">${topbar()}<main class="content" id="main-content">${project ? pages[section].top() + '<div id="page-region" class="page-region">' + outline() + '</div>' : emptyProject()}</main></div>
   </div>`;
   if (project) mountPage(options);
   ensureWorkspacePresence();
@@ -628,13 +635,6 @@ function inputPassword(label, autocomplete, minimum = 8) {
     <button class="icon-button toggle-password" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${icon('eye', 19)}</button></div>`;
 }
 
-function authStory() {
-  return `<section class="auth-story" aria-labelledby="auth-story-title">
-    <h2 id="auth-story-title"><span>Every detail.</span> <span>A shared view.</span></h2>
-    <p>Your tasks and leads in one place, where the whole team can see them.</p>
-  </section>`;
-}
-
 async function loadDeveloperWorkspace() {
   ({ projects } = await api('developer/workspace'));
   const requested = new URLSearchParams(location.search).get('workspace');
@@ -767,17 +767,17 @@ function postGoogleDestination() {
 
 function renderAccountLogin(register = false, message = '') {
   app.innerHTML = `<main class="signin" id="main-content">
-    <div class="signin-header">${brand()}<div class="header-actions">${themeSwitch()}<a class="button secondary home-link" href="/" aria-label="Home">${icon('arrowLeft', 16)} <span>Home</span></a></div></div>
-    <div class="auth-layout">${authStory()}<div class="signin-card google-entry-card">
+    <div class="signin-header">${brand()}<a class="button secondary home-link" href="/" aria-label="Back to the home page">${icon('arrowLeft', 16)} <span>Home</span></a></div>
+    <div class="auth-layout"><div class="signin-card google-entry-card">
       <h1>Sign in to WorkManaGVi</h1>
-      <p>Use your Google account. You do not need a new password.</p>
+      <p>Use your Google account to open your projects or start one.</p>
       ${message ? `<p class="entry-message" role="status">${escape(message)}</p>` : ''}
       <div class="identity-options"><button class="button secondary identity-google" type="button" data-action="identity-google" data-mode="login" ${identityEnabled ? '' : 'disabled'}>${googleMark()} Continue with Google</button></div>
       <p id="identity-feedback" class="entry-message" role="status" hidden></p>
-      ${identityEnabled ? '' : '<p class="entry-message" role="alert">Google sign-in is currently unavailable. Please refresh and try again.</p>'}
-      <ol class="entry-steps" aria-label="Getting started"><li><span>1</span> Sign in with Google</li><li><span>2</span> Create a project or join one</li><li><span>3</span> Paste your leads and add tasks</li></ol>
-      <p class="account-access-note">Did you use a username before? Sign in with Google first, then you can get your old projects back.</p>
+      ${identityEnabled ? '' : '<p class="entry-message" role="alert">Google sign-in is not available right now. Refresh the page to try again.</p>'}
+      <p class="account-access-note">Did you use a username before? Sign in with Google first, then choose Get old projects.</p>
     </div></div>
+    <footer class="signin-foot"><nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>${themeSwitch()}</footer>
   </main>`;
 }
 
@@ -1096,6 +1096,9 @@ function recordDialog(row, preset = {}) {
     dialog.close();
     if (row) await afterLeadChange(); else go('leads', { last: true });
     notify(next.suggestionPending ? 'Sent to the owner for approval.' : row ? 'Lead saved.' : 'Lead added.');
+    const status = original.columns.find(column => column.type === 'status');
+    const saved = row ? next.rows.find(item => item.id === row.id) : next.rows.at(-1);
+    if (!next.suggestionPending && status && saved?.values[status.id] === 'Won' && row?.values[status.id] !== 'Won') celebrate(saved.values[original.columns[0]?.id]);
   });
   dialog.dataset.kind = 'client-record';dialog.dataset.rowId = row?.id || '';
 }
@@ -1257,6 +1260,7 @@ document.addEventListener('change', async event => {
     try {
       updateProject(await api(routeKey() + '/rows/' + row.id, 'PATCH', { schemaVersion: project.schemaVersion, rowVersion: row.version || 0, values: { ...row.values, [input.dataset.statusColumn]: input.value } }));
       notify('Status saved.');
+      if (first && input.value === 'Won' && row.values[input.dataset.statusColumn] !== 'Won') celebrate(row.values[project.columns[0]?.id]);
     } catch (error) { notify(error.message); if (error.status === 409) await reload().catch(() => {}); }
     finally { statusSavePending = false; }
     await afterLeadChange();

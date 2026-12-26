@@ -9,7 +9,7 @@
 
   function apply(theme) {
     root.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'day' ? '#ffffff' : '#141519');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'day' ? '#f5f6f4' : '#121316');
     document.querySelectorAll('[data-theme-choice]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
     });

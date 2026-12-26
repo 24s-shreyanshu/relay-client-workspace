@@ -9,7 +9,7 @@
   if (pending) root.classList.add('intro-pending');
 
   // If page scripts or the media fail to load, the homepage remains reachable.
-  const reveal = () => { pending = false; root.classList.remove('intro-pending'); };
+  const reveal = () => { pending = false; root.classList.remove('intro-pending'); document.dispatchEvent(new Event('workmanagvi:home-ready')); };
   const pageTimeout = pending ? setTimeout(reveal, 12000) : null;
 
   function play(replay = false) {

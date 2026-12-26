@@ -1,6 +1,6 @@
 # Project tools and the supplied Jira feature list
 
-WorkManaGVi uses a small default workspace navigation: Overview, Client table, Tasks, and My work today. Reviews and other existing functions remain under More tools. Each project owner opens Tasks and chooses Start simple. Core tasks are enabled separately from optional Planning, Progress reports, Extra details, Rules, and Work requests. Task creation initially shows only the name, person and deadline. Other details are under a disclosure.
+WorkManaGVi has five project pages: Home, Leads, Tasks, Team and Settings. Settings is available to owners and admins. Open Tasks and choose Turn on tasks; optional Planning, Progress reports, Extra details, Rules and Work requests are under Tasks → More → Task settings. Task creation initially shows the name, person and deadline, with other details under More details.
 
 This is a native WorkManaGVi implementation, not an embedded Jira application or a connected Atlassian account. The following inventory distinguishes implemented behavior from service-dependent and deferred work. A row marked partial is not a claim of full Jira parity.
 
@@ -36,11 +36,11 @@ This is a native WorkManaGVi implementation, not an embedded Jira application or
 | Dependencies | Waiting for | Completion is blocked while prerequisite work is unfinished. |
 | Advanced Roadmaps | Multi-project planning | Partial: permission-filtered task search across up to 50 accessible projects. A shared cross-team scheduling/forecasting engine is not implemented. |
 | Jira Planner | Draft a plan | AI provider setup and an approval policy are required; unavailable in this release. |
-| Workflows | Work steps | Owner-configured steps; To do first, Review available, Done last. |
+| Workflows | Work steps | Owner/admin-configured steps; To do first, Review available, Done last. |
 | Workflow rules | Before completion | Optional owner/date requirements, mandatory checklist/dependency completion. General-purpose conditional logic is deferred. |
-| Approvals | Approve completion | Optional owner approval; assignees send to Review and cannot bypass completion approval. |
+| Approvals | Approve completion | Optional owner/admin approval; assignees send to Review and cannot bypass completion approval. |
 | Automation | Simple rules | Creation/step-change triggers can assign a person, set priority or add a tag. No scheduled/background/email automation. |
-| Forms | Work requests | Member requests and owner-created public links. Public links expire in 7 days, can be revoked, and expose no tasks. Public requests require reply email and are limited to 10 successful requests per source address per hour. |
+| Forms | Work requests | Member requests and owner/admin-created public links. Public links expire in 7 days, can be revoked, and expose no tasks. Public requests require reply email and are limited to 10 successful requests per source address per hour. |
 | Comments / mentions | Discussion / notify someone | Comments and in-app notices to people allowed to view the task. |
 | Notifications | Updates | In-app notices. Email, SMS and push require a delivery provider. |
 | Watchers / votes | Follow task / support | Personal following and support counts. |
@@ -48,8 +48,8 @@ This is a native WorkManaGVi implementation, not an embedded Jira application or
 | Basic search | Find tasks | Title, description and tag search, plus step/person/priority/type/cycle/delivery filters. |
 | JQL | Filter | Visual exact-match filters; a JQL parser is not supplied. |
 | Natural-language search | Guided search | Supported phrases include my, overdue, due today and urgent. This is deterministic phrase handling, not general AI understanding. |
-| Saved filters | Saved views | Personal or owner-shared filters. Sharing a view does not expand task access. |
-| Bulk change | Change selected tasks | Owner-only bulk step, priority or assignment changes, validated atomically. |
+| Saved filters | Saved views | Personal or manager-shared filters. Sharing a view does not expand task access. |
+| Bulk change | Change selected tasks | Owner/admin bulk step, priority or assignment changes, validated atomically. |
 | Multi-site search | Search all projects | Searches accessible WorkManaGVi projects. External Jira sites are not connected. |
 | Dashboards | Progress / choose charts | Optional task reports with personal chart visibility choices saved in this browser. |
 | Burndown | Remaining work | Fourteen-day remaining work based on task creation/completion dates and the current selection. Historical scope changes are not reconstructed. |
@@ -75,9 +75,9 @@ This is a native WorkManaGVi implementation, not an embedded Jira application or
 | Marketplace | Add-on tools | A marketplace and extension execution system are not implemented. |
 | APIs / webhooks | Connections | Same-origin authenticated task APIs are implemented. Public request endpoints accept new requests only. External API tokens, OAuth and outgoing webhooks are not provided. |
 | Import / export | Import tasks / export tasks | CSV export of visible selected work; file import with preview for supported task headers. Up to 100 rows per import, with batch idempotency. Not a full-fidelity Jira migration. |
-| Roles / permissions | Project owner / member | Owner administration; assigned members update only with existing editing permission and the per-task update grant. |
+| Roles / permissions | Owner / Admin / Member / Viewer / Custom | Owners and admins manage tasks. Members create and edit their own tasks and update assigned work; viewers can comment on visible tasks. Custom lead editing limits and per-task update grants remain enforced. |
 | Work-item security | Who can see this task? | Everyone in this project by default; a Private option limits a task to the owner, admins, creator and assignee. Files, history, searches and notices enforce task visibility server-side. |
-| Audit logs | Task history | Bounded owner tool events and task activity. No immutable enterprise audit retention. |
+| Audit logs | Task history | Bounded manager tool events and task activity. No immutable enterprise audit retention. |
 | SSO | Google sign-in / company sign-in | Existing verified Google sign-in remains. SAML/OIDC enterprise-provider integration is not implemented. |
 | Data residency | Storage region | Infrastructure-dependent; no region-changing control or migration is claimed. |
 | IP allowlisting | Approved networks | Requires verified network policies/firewall configuration; not enabled by this release. |
@@ -90,7 +90,7 @@ This is a native WorkManaGVi implementation, not an embedded Jira application or
 
 Task planning is stored in a new `project_planning` table linked to a project, without rewriting its client-table JSON. The planning document has a revision, each task has a version, and mutations run through the existing database transaction/conditional-snapshot mechanism. Project deletion cascades planning and reuses private source-file cleanup. PostgreSQL remains supported, but the existing Blob-backed SQLite storage is not migrated by this change. No claim of enterprise concurrency is made.
 
-A project supports 500 task cards including archived cards, 12 extra fields, 30 cycles and 30 deliveries, 20 rules, 30 checklist entries/task, 100 comments/task and 200 time entries/task. The total planning document is limited to 2 MB. Archive preserves data and does not bypass the document limit. Owners can permanently remove an archived task after entering its task number, once other task links to it have been removed. Original source files remain in Project access. Cross-project search returns at most 100 tasks across up to 50 accessible projects. Existing client tables retain their 200-record / 20-column limits.
+A project supports 500 task cards including archived cards, 12 extra fields, 30 cycles and 30 deliveries, 20 rules, 30 checklist entries/task, 100 comments/task and 200 time entries/task. The total planning document is limited to 2 MB. Archive preserves data and does not bypass the document limit. Owners and admins can permanently remove an archived task after entering its task number, once other task links to it have been removed. Original source files remain in Settings. Cross-project search returns at most 100 tasks across up to 50 accessible projects. Lead tables support 1,000 records and 20 columns.
 
 New tasks are visible to everyone in the project. Private tasks are visible to the owner, admins, creator and assignee. Tasks made before roles were added keep the visibility they had. Assigning a task explicitly shares that whole task, including description, custom details, comments and files. Existing client row/field permissions remain separate and unchanged. Members add tasks, edit the ones they added, and move the ones they do or added. Everyone who can see a task can comment and follow it. The person doing a task can ask for help, which tells everyone who can see it. Only the owner and admins manage all tasks, fields, plans and rules, or approve completion. Request submission is a separately enabled capability.
 
